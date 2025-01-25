@@ -4,7 +4,7 @@ import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 import migrations from './drizzle/migrations'
 import { View, Text, ActivityIndicator } from 'react-native';
 
-import { Home } from './src/app/home';
+import { Home } from './src/app/Home';
 
 const DATABASE_NAME = 'db.db';
 const expoDB = SQLite.openDatabaseSync(DATABASE_NAME);
