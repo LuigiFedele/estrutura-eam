@@ -1,6 +1,6 @@
 import { sqliteTable, integer, text } from 'drizzle-orm/sqlite-core';
 
-export const structureTable = sqliteTable('structures', {
+export const structure = sqliteTable('structures', {
   id: integer('id').primaryKey({ autoIncrement: true }),
   structureDescription: text('structure_description').notNull(),
   typeStructure: text('type_structure').default('S').notNull(),
