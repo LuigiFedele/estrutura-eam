@@ -105,6 +105,26 @@ export function Home() {
     fetchStructure();
   }, [search]);
 
+  function navigateStructure(direction: "up" | "down") {
+    if (data.length === 0) return;
+  
+    const currentIndex = data.findIndex((item) => item.id === activeId);
+  
+    let newIndex = currentIndex;
+    if (direction === "up") {
+      newIndex = currentIndex > 0 ? currentIndex - 1 : data.length - 1;
+    } else if (direction === "down") {
+      newIndex = currentIndex < data.length - 1 ? currentIndex + 1 : 0;
+    }
+  
+    const newActiveItem = data[newIndex];
+    if (newActiveItem) {
+      setActiveId(newActiveItem.id);
+      setStructureDescription(newActiveItem.structureDescription);
+      setTypeStructure(newActiveItem.typeStructure);
+    }
+  }
+  
   return (
     <View style={{ flex: 1}}>
       <View style={{ flex: 1, padding: 32 ,gap: 16 }}>
@@ -160,7 +180,12 @@ export function Home() {
         </View>
         <View style={{ flexDirection: "row", gap: 20 }}>
           <View>
-            <JoyStickController/>
+            <JoyStickController
+              // onPressRight:{() => navigateStructure("right")}
+              // onPressLeft:{() => navigateStructure("left")}
+              onPressUp= {() => navigateStructure("up")}
+              onPressDown= {() => navigateStructure("down")}
+            />
           </View>
 
           <View style={{ flex: 1 }}>
