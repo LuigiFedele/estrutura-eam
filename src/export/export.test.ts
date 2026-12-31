@@ -36,20 +36,20 @@ describe('CSV', () => {
 describe('formato em lista única', () => {
   it('numera a partir do 1 e aponta cada item para o pai', () => {
     const nodes = [
-      node('f', 'S', null, 'Fábrica de pisos 1 (Torwegge)'),
-      node('a', 'S', 'f', 'Área de abastecimento de painéis'),
-      node('b', 'S', 'f', 'Transporte alinhador de painéis'),
-      node('c', 'S', 'f', 'Serra multilâminas Paul', { criticality: ' b1' }),
+      node('f', 'S', null, 'Estação de bombeamento (nova)'),
+      node('a', 'S', 'f', 'Sistema de captação'),
+      node('b', 'S', 'f', 'Sistema de recalque'),
+      node('c', 'S', 'f', 'Sistema elétrico', { criticality: ' b1' }),
     ];
     expect(buildCsvFiles(project({ nodes }))).toEqual([
       {
         fileName: 'Fábrica.csv',
         content: [
           'Parent ID,Parent category,ID,Description,Category,Criticidade',
-          ',,1,Fábrica de pisos 1 (Torwegge),S,A3',
-          '1,S,2,Área de abastecimento de painéis,S,A3',
-          '1,S,3,Transporte alinhador de painéis,S,A3',
-          '1,S,4,Serra multilâminas Paul,S,B1',
+          ',,1,Estação de bombeamento (nova),S,A3',
+          '1,S,2,Sistema de captação,S,A3',
+          '1,S,3,Sistema de recalque,S,A3',
+          '1,S,4,Sistema elétrico,S,B1',
           '',
         ].join('\r\n'),
       },

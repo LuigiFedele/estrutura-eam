@@ -1,6 +1,6 @@
 # Estrutura EAM
 
-**Acesse: [estrutura-eam.luigiffedele.workers.dev](https://estrutura-eam.luigiffedele.workers.dev/)**
+**Acesse: [luigifedele.github.io/estrutura-eam](https://luigifedele.github.io/estrutura-eam/)**
 
 Cadastro rápido da estrutura de uma planta industrial, direto do celular ou do tablet. A pessoa
 monta a hierarquia de **sistemas, posições e ativos** em campo e baixa um CSV padronizado para
@@ -133,14 +133,9 @@ Para salvar na nuvem no futuro, o ponto de troca é `src/storage/autosave.ts`.
 
 ### Publicação
 
-O site é estático e fica na Cloudflare (Workers), com a configuração no `wrangler.jsonc` e os
-cabeçalhos em `public/_headers`. Com o repositório conectado, cada push na `main` atualiza o site.
-
-| Campo na Cloudflare | Valor                 |
-| ------------------- | --------------------- |
-| Nome do projeto     | `estrutura-eam`       |
-| Build command       | `npm run build`       |
-| Deploy command      | `npx wrangler deploy` |
+O site é estático e fica no GitHub Pages. A cada push na `main`, o workflow
+`.github/workflows/pages.yml` roda o ESLint e os testes, monta o app e publica. Nas configurações
+do repositório, em **Pages**, a opção **Source** precisa estar em **GitHub Actions**.
 
 ## Autor
 

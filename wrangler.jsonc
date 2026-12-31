@@ -1,8 +1,0 @@
-{
-  "$schema": "https://unpkg.com/wrangler/config-schema.json",
-  // Precisa ser igual ao nome do projeto na Cloudflare; também vira o começo do endereço.
-  "name": "estrutura-eam",
-  "compatibility_date": "2026-12-01",
-  // Só arquivos estáticos: nenhum código roda no servidor.
-  "assets": { "directory": "./dist" }
-}
