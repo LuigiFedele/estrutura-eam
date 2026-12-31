@@ -21,10 +21,7 @@ export function MenuSheet() {
       </dl>
       <div className="menu">
         <button type="button" onClick={() => openSheet({ kind: 'project' })}>
-          Nome e valores padrão
-        </button>
-        <button type="button" onClick={() => openSheet({ kind: 'layout' })}>
-          Layout do CSV
+          Projeto e numeração
         </button>
         <button type="button" onClick={redo} disabled={!canRedo}>
           Refazer

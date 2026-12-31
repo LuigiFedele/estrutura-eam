@@ -13,7 +13,7 @@ describe('projectStore', () => {
   });
 
   const add = (description: string, type: EquipmentType = 'S', parentId: string | null = null) => {
-    store().addNode(type, parentId, description);
+    store().addNode({ type, parentId, description, attributes: {} });
     return store().project.nodes.at(-1)!.id;
   };
 
@@ -65,20 +65,31 @@ describe('projectStore', () => {
   it('não registra nada quando a ação é inválida', () => {
     const asset = add('A', 'A');
     const { past } = store();
-    store().addNode('S', asset, 'B');
+    store().addNode({ type: 'P', parentId: asset, description: 'B', attributes: {} });
     store().moveNodeTo(asset, asset);
     expect(items()).toEqual(['A']);
     expect(store().past).toBe(past);
   });
 
-  it('mantém layout e padrões ao começar um projeto novo', () => {
-    add('A');
-    store().setDefault('organization', 'ORG1');
-    store().updateLayout({ delimiter: ';' });
-    store().newProject();
-    const { nodes, defaults, layout } = store().project;
-    expect(nodes).toEqual([]);
-    expect(defaults).toEqual({ organization: 'ORG1' });
-    expect(layout.delimiter).toBe(';');
+  it('desfazer não troca um ID que já saiu em CSV', () => {
+    store().updateEam({ firstId: '100' });
+    const first = add('A');
+    const second = add('B');
+    store().issueIds();
+    store().undo(); // desfaz a criação de B
+    const third = add('C');
+    store().issueIds();
+    const { issuedIds } = store().project;
+    expect([issuedIds[first], issuedIds[second], issuedIds[third]]).toEqual([100, 101, 102]);
+  });
+
+  it('numerar de novo recomeça a sequência e pode ser desfeito', () => {
+    store().updateEam({ firstId: '100' });
+    const id = add('A');
+    store().issueIds();
+    store().resetIds();
+    expect(store().project.issuedIds).toEqual({});
+    store().undo();
+    expect(store().project.issuedIds).toEqual({ [id]: 100 });
   });
 });

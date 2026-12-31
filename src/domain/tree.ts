@@ -44,6 +44,22 @@ export function flattenTree(
   return rows;
 }
 
+/**
+ * Ordem de numeração usada no EAM: primeiro todos os irmãos em sequência, depois tudo que
+ * está abaixo do primeiro deles, do segundo e assim por diante. O pai sempre vem antes.
+ */
+export function listInIdOrder(nodes: Nodes): EquipmentNode[] {
+  const index = indexChildren(nodes);
+  const result: EquipmentNode[] = [];
+  const visit = (parentId: string | null) => {
+    const siblings = index.get(parentId) ?? [];
+    result.push(...siblings);
+    for (const node of siblings) visit(node.id);
+  };
+  visit(null);
+  return result;
+}
+
 /** Ids do nó e de todos os seus descendentes. */
 export function subtreeIds(nodes: Nodes, id: string): Set<string> {
   const index = indexChildren(nodes);
@@ -101,10 +117,7 @@ export function moveAmongSiblings(
   return result;
 }
 
-/**
- * Copia o item e tudo abaixo dele, ao lado do original. Número de série fica em branco
- * porque é próprio de cada equipamento.
- */
+/** Copia o item e tudo abaixo dele, ao lado do original. */
 export function duplicateSubtree(
   nodes: Nodes,
   id: string,
@@ -115,12 +128,11 @@ export function duplicateSubtree(
   const newIds = new Map([...subtreeIds(nodes, id)].map((oldId) => [oldId, createId()]));
   const copies = nodes
     .filter((node) => newIds.has(node.id))
-    .map((node) => {
-      const attributes = { ...node.attributes };
-      delete attributes.serialNumber;
-      const parentId = node.id === id ? node.parentId : newIds.get(node.parentId!)!;
-      return { ...node, id: newIds.get(node.id)!, parentId, attributes };
-    });
+    .map((node) => ({
+      ...node,
+      id: newIds.get(node.id)!,
+      parentId: node.id === id ? node.parentId : newIds.get(node.parentId!)!,
+    }));
   return {
     nodes: nodes.toSpliced(nodes.indexOf(original) + 1, 0, ...copies),
     copyId: newIds.get(id)!,

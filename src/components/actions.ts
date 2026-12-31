@@ -5,7 +5,7 @@ import { downloadFile, readTextFile, safeFileName, saveProjectFile, shareFiles }
 import { parseProject } from '../storage/projectSchema';
 import { useProjectStore } from '../store/projectStore';
 import { notify } from './notice';
-import { closeSheet } from './ui';
+import { closeSheet, openSheet } from './ui';
 
 /** Descreve o item e quantos vão junto com ele: "POS-01 e 3 itens abaixo". */
 function describeSubtree(id: string): string {
@@ -34,14 +34,17 @@ export function duplicateNode(id: string): void {
   if (copyId !== null) notifyUndoable(`Criado: ${describeSubtree(copyId)}.`);
 }
 
-const csvFiles = () =>
-  buildCsvFiles(useProjectStore.getState().project).map(({ fileName, content }) => ({
+/** Monta os CSVs e fixa os IDs que saíram neles, para o próximo não trocar nenhum. */
+function issueCsvFiles() {
+  useProjectStore.getState().issueIds();
+  return buildCsvFiles(useProjectStore.getState().project).map(({ fileName, content }) => ({
     fileName: safeFileName(fileName),
     content,
   }));
+}
 
 export function downloadCsv(): void {
-  const files = csvFiles();
+  const files = issueCsvFiles();
   for (const { fileName, content } of files) {
     downloadFile(fileName, content, 'text/csv;charset=utf-8');
   }
@@ -50,7 +53,7 @@ export function downloadCsv(): void {
 
 export async function shareCsv(): Promise<void> {
   try {
-    await shareFiles(csvFiles());
+    await shareFiles(issueCsvFiles());
   } catch {
     notify({ text: 'Não foi possível compartilhar. Use "Baixar".' });
   }
@@ -67,7 +70,7 @@ export function newProject(): void {
     return;
   }
   reset();
-  closeSheet();
+  openSheet({ kind: 'project' }); // nome, primeiro ID e item acima costumam mudar
 }
 
 export async function openProjectFile(file: File): Promise<void> {

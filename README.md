@@ -27,8 +27,10 @@ funcionam com o site publicado em https.
 - **Criar:** escolha o tipo na barra de baixo, digite a descrição e dê Enter.
 - **Entrar:** toque no item para ver e criar o que fica abaixo dele. O voltar do aparelho volta.
 - **⋮** abre os outros campos e as ações **Duplicar** (leva tudo que está abaixo), **Mover** (navegue até o destino e confirme) e **Remover**.
-- **Valores padrão:** toque no nome do projeto para preencher organização, departamento etc.
-  uma vez só.
+- **Categoria:** escolha ao lado do tipo. Ao repetir uma descrição, o app sugere a mesma
+  categoria. Uma nova é digitada em **⋮** e passa a aparecer na lista.
+- **Projeto:** toque no nome do projeto para informar a criticidade padrão, o primeiro ID e o
+  item do EAM que vai receber a estrutura.
 
 ## Onde os dados ficam
 
@@ -36,33 +38,40 @@ O projeto é salvo sozinho no `localStorage` do navegador. Limpar os dados do si
 projeto, e o Safari pode apagá-lo após dias sem uso se o app não estiver na tela inicial. Use
 **Salvar arquivo** (`.eam.json`) para backup ou para levar a outro aparelho.
 
-## Layout do CSV
+## CSV
 
-As colunas do Import Utility dependem da tela e da configuração de cada EAM, por isso o app
-usa o modelo gerado pelo próprio EAM:
+Há dois formatos, escolhidos na tela do CSV (`src/export/buildCsv.ts`):
 
-1. No EAM, abra a tela do equipamento, clique com o botão direito e escolha
-   *Create Import Utility Template*.
-2. Salve o arquivo como CSV.
-3. No app, abra **Layout do CSV**, carregue o modelo e confira o preenchimento de cada coluna.
+- **Lista única:** 8 colunas (`Parent ID`, `Parent category`, `ID`, `Description`, `Category`,
+  `Criticidade`, `Classe`, `Categoria`).
+- **Separado por tipo:** um arquivo para Sistemas, outro para Posições e outro para Ativos, com
+  14 colunas. Organização, data, departamento, status e estado são informados uma vez no projeto.
+  Não leva classe nem categoria.
 
-As linhas de cabeçalho saem iguais às do modelo. Sem modelo, o app usa um layout provisório
-que **não** foi validado no EAM.
+Nenhum dos dois foi testado no Import Utility ainda.
+
+### Numeração
+
+Sistemas, posições e ativos dividem uma sequência só (`src/domain/ids.ts`). Primeiro são
+numerados todos os irmãos; depois, tudo que está abaixo do primeiro, do segundo e assim por diante.
+
+O ID é fixado quando o CSV é gerado: nos próximos, os itens antigos mantêm o número e os novos
+continuam a sequência. O app não consulta o EAM, então o primeiro ID precisa ser o início de uma
+faixa livre, diferente para cada projeto ou aparelho.
 
 ## Regras
 
-- Sistema fica abaixo de Sistema; Posição, de Sistema ou Posição; Ativo, de qualquer tipo.
-  Todos podem ficar na raiz. (`ALLOWED_PARENTS` em `src/domain/equipment.ts`)
-- A descrição é obrigatória. No CSV, o pai sempre vem antes dos filhos.
-- O código não é digitado: `src/domain/codes.ts` gera todos na hora do CSV. A regra atual
-  (`S-0001`, `P-0001`, `A-0001`, na ordem da hierarquia) é **provisória**.
+- Sistema fica abaixo de Sistema ou Ativo; Posição, de Sistema ou Posição; Ativo, de qualquer
+  tipo. Todos podem ficar na raiz. (`ALLOWED_PARENTS` em `src/domain/equipment.ts`)
+- A descrição é obrigatória e, acima de 80 caracteres, gera um aviso.
+- No CSV, o pai sempre recebe o ID antes dos filhos.
 
 ## Organização do código
 
 ```
 src/
-  domain/      tipos, árvore, códigos e validação (funções puras)
-  export/      CSV, layout e geração dos arquivos (funções puras)
+  domain/      tipos, árvore, numeração, categorias e validação (funções puras)
+  export/      colunas e geração dos CSVs (funções puras)
   storage/     localStorage, arquivo de projeto e downloads
   store/       estado do app e desfazer/refazer
   components/  interface em React

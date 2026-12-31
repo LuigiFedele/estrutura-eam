@@ -2,7 +2,6 @@ import { useEffect, useMemo } from 'react';
 import { AppBar } from './components/AppBar';
 import { CsvSheet } from './components/CsvSheet';
 import { ItemSheet } from './components/ItemSheet';
-import { LayoutSheet } from './components/LayoutSheet';
 import { Level } from './components/Level';
 import { MenuSheet } from './components/MenuSheet';
 import { ProjectSheet } from './components/ProjectSheet';
@@ -16,12 +15,20 @@ import { useSaveStatus } from './storage/autosave';
 import { useProjectStore } from './store/projectStore';
 
 export function App() {
-  const nodes = useProjectStore((state) => state.project.nodes);
+  const { nodes, defaults, eam, csv } = useProjectStore((state) => state.project);
   const saveStatus = useSaveStatus((state) => state.status);
 
-  const issues = useMemo(() => validateProject({ nodes }), [nodes]);
+  const issues = useMemo(
+    () => validateProject({ nodes, defaults, eam, csv }),
+    [nodes, defaults, eam, csv],
+  );
   const nodesWithError = useMemo(
-    () => new Set(issues.filter((issue) => issue.severity === 'error').map((issue) => issue.nodeId)),
+    () =>
+      new Set(
+        issues.flatMap(({ nodeId, severity }) =>
+          nodeId !== null && severity === 'error' ? [nodeId] : [],
+        ),
+      ),
     [issues],
   );
 
@@ -65,8 +72,6 @@ function OpenSheet({
       return <ProjectSheet />;
     case 'csv':
       return <CsvSheet issues={issues} />;
-    case 'layout':
-      return <LayoutSheet />;
     case 'search':
       return (
         <Sheet title="Buscar" className="tall">

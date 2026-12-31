@@ -3,7 +3,7 @@ import { create } from 'zustand';
 /* Estado só da interface: qual painel está aberto e se há um item sendo movido. */
 
 export type SheetState =
-  | { kind: 'menu' | 'project' | 'csv' | 'layout' | 'search' }
+  | { kind: 'menu' | 'project' | 'csv' | 'search' }
   | { kind: 'item'; id: string };
 
 export const useUi = create<{ sheet: SheetState | null; movingId: string | null }>()(() => ({

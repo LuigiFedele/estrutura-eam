@@ -1,7 +1,8 @@
 import { create } from 'zustand';
-import type { AttributeKey, Attributes, EquipmentNode, EquipmentType } from '../domain/equipment';
-import { createId, createProject } from '../domain/project';
-import type { Project } from '../domain/project';
+import type { Attributes, EquipmentNode, EquipmentType } from '../domain/equipment';
+import { assignIds } from '../domain/ids';
+import { createId, createNextProject, createProject } from '../domain/project';
+import type { EamSettings, Project } from '../domain/project';
 import {
   allowedTypesFor,
   canBeChildOf,
@@ -11,7 +12,6 @@ import {
   moveNode,
   subtreeIds,
 } from '../domain/tree';
-import type { ExportFile, ExportLayout } from '../export/layout';
 
 const HISTORY_LIMIT = 100;
 
@@ -31,21 +31,26 @@ interface ProjectState {
   setCurrent: (id: string | null) => void;
   setCollapsed: (id: string, collapsed: boolean) => void;
 
-  addNode: (type: EquipmentType, parentId: string | null, description: string) => void;
+  addNode: (values: Omit<EquipmentNode, 'id'>) => void;
   duplicateNode: (id: string) => void;
   setNodeDescription: (id: string, description: string) => void;
   setNodeType: (id: string, type: EquipmentType) => void;
-  setNodeAttribute: (id: string, key: AttributeKey, value: string) => void;
+  setNodeAttributes: (id: string, patch: Attributes) => void;
   removeNode: (id: string) => void;
   moveNodeTo: (id: string, parentId: string | null) => void;
   reorderNode: (id: string, offset: -1 | 1) => void;
 
   setName: (name: string) => void;
-  setDefault: (key: AttributeKey, value: string) => void;
-  updateLayout: (patch: Partial<ExportLayout>, editing?: string) => void;
-  updateExportFile: (fileId: string, patch: Partial<ExportFile>, editing?: string) => void;
+  setDefaultCriticality: (criticality: string) => void;
+  updateEam: (patch: Partial<EamSettings>) => void;
+  updateCsv: (patch: Partial<Project['csv']>) => void;
 
-  /** Novo projeto mantendo layout e padrões, que são do EAM e não da estrutura. */
+  /** Fixa os IDs do CSV que está sendo gerado. Não entra no desfazer. */
+  issueIds: () => void;
+  /** Esquece os IDs já gerados, para numerar tudo de novo. */
+  resetIds: () => void;
+
+  /** Novo projeto com as mesmas configurações, continuando a numeração. */
   newProject: () => void;
   openProject: (project: Project) => void;
   /** Recebe a versão salva por outra aba, sem criar passo no desfazer. */
@@ -60,13 +65,6 @@ interface ProjectState {
 interface Change extends Partial<Pick<ProjectState, 'currentId' | 'highlightedId' | 'collapsed'>> {
   project: Partial<Project>;
 }
-
-const withAttribute = (attributes: Attributes, key: AttributeKey, value: string): Attributes => {
-  const next = { ...attributes };
-  if (value) next[key] = value;
-  else delete next[key];
-  return next;
-};
 
 const existing = (project: Project, id: string | null) => findNode(project.nodes, id)?.id ?? null;
 
@@ -125,11 +123,11 @@ export const useProjectStore = create<ProjectState>()((set) => {
         return { collapsed };
       }),
 
-    addNode: (type, parentId, description) =>
+    addNode: (values) =>
       change((state) => {
         const { nodes } = state.project;
-        if (!canBeChildOf(type, findNode(nodes, parentId)?.type)) return null;
-        const node = { id: createId(), type, description, parentId, attributes: {} };
+        if (!canBeChildOf(values.type, findNode(nodes, values.parentId)?.type)) return null;
+        const node = { ...values, id: createId() };
         return { project: { nodes: [...nodes, node] }, highlightedId: node.id };
       }),
 
@@ -150,11 +148,11 @@ export const useProjectStore = create<ProjectState>()((set) => {
         };
       }),
 
-    setNodeAttribute: (id, key, value) =>
+    setNodeAttributes: (id, patch) =>
       changeNode(
         id,
-        (node) => ({ attributes: withAttribute(node.attributes, key, value) }),
-        `${id}:${key}`,
+        (node) => ({ attributes: { ...node.attributes, ...patch } }),
+        `${id}:${Object.keys(patch).join()}`,
       ),
 
     removeNode: (id) =>
@@ -183,28 +181,37 @@ export const useProjectStore = create<ProjectState>()((set) => {
 
     setName: (name) => change(() => ({ project: { name } }), 'name'),
 
-    setDefault: (key, value) =>
+    setDefaultCriticality: (criticality) =>
+      change(() => ({ project: { defaults: { criticality } } }), 'criticality'),
+
+    updateEam: (patch) =>
       change(
-        ({ project }) => ({
-          project: { defaults: withAttribute(project.defaults, key, value) },
-        }),
-        `default:${key}`,
+        ({ project }) => ({ project: { eam: { ...project.eam, ...patch } } }),
+        `eam:${Object.keys(patch).join()}`,
       ),
 
-    updateLayout: (patch, editing) =>
-      change(({ project }) => ({ project: { layout: { ...project.layout, ...patch } } }), editing),
+    updateCsv: (patch) => change(({ project }) => ({ project: { csv: { ...project.csv, ...patch } } })),
 
-    updateExportFile: (fileId, patch, editing) =>
-      change(({ project: { layout } }) => {
-        const files = layout.files.map((file) =>
-          file.id === fileId ? { ...file, ...patch } : file,
-        );
-        return { project: { layout: { ...layout, files } } };
-      }, editing),
+    issueIds: () =>
+      set((state) => {
+        const issued = assignIds(state.project);
+        // Vale também para as versões do desfazer: voltar atrás não pode "desemitir" um ID.
+        const withIssued = (project: Project): Project => ({
+          ...project,
+          issuedIds: { ...project.issuedIds, ...issued },
+        });
+        return {
+          project: withIssued(state.project),
+          past: state.past.map(withIssued),
+          future: state.future.map(withIssued),
+        };
+      }),
+
+    resetIds: () => change(() => ({ project: { issuedIds: {} } })),
 
     newProject: () =>
-      change(({ project: { layout, defaults } }) => ({
-        project: { ...createProject(), layout, defaults },
+      change(({ project }) => ({
+        project: createNextProject(project),
         currentId: null,
         collapsed: new Set(),
       })),

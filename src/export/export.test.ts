@@ -1,129 +1,144 @@
 import { describe, expect, it } from 'vitest';
-import type { EquipmentNode, EquipmentType } from '../domain/equipment';
+import type { Attributes, EquipmentNode, EquipmentType } from '../domain/equipment';
 import { createProject } from '../domain/project';
 import type { Project } from '../domain/project';
 import { parseProject } from '../storage/projectSchema';
-import { buildCsvFiles, formatDate } from './buildCsv';
-import { detectDelimiter, parseCsv, stringifyCsv } from './csv';
-import { createFilePerType, readTemplate, suggestSource } from './layout';
+import { buildCsvFiles, buildTables } from './buildCsv';
+import { stringifyCsv } from './csv';
 
 const node = (
   id: string,
   type: EquipmentType,
   parentId: string | null,
-  extra: Partial<EquipmentNode> = {},
-): EquipmentNode => ({ id, type, description: `Item ${id}`, parentId, attributes: {}, ...extra });
+  description: string,
+  attributes: Attributes = {},
+): EquipmentNode => ({ id, type, parentId, description, attributes });
 
-const project = (patch: Partial<Project> = {}): Project => ({
-  ...createProject(),
-  defaults: { organization: 'ORG1', commissionDate: '2026-02-01' },
-  // Filhos cadastrados antes dos pais, de propósito.
-  nodes: [
-    node('at-1', 'A', 'pos-1', { attributes: { serialNumber: '00013', organization: 'ORG2' } }),
-    node('pos-1', 'P', 'sis-1'),
-    node('sis-1', 'S', null, { description: 'Bomba 2", vazão, água' }),
-  ],
-  ...patch,
-});
+const project = (patch: Partial<Project> = {}): Project => {
+  const base = createProject();
+  return {
+    ...base,
+    name: 'Fábrica',
+    defaults: { criticality: 'a3' },
+    eam: {
+      ...base.eam,
+      firstId: '10000',
+      parentId: '1004',
+      organization: 'ORG-1',
+      startDate: '2022-10-21',
+    },
+    ...patch,
+  };
+};
 
 describe('CSV', () => {
-  it('escapa e relê valores com delimitador, aspas e quebra de linha', () => {
-    const rows = [['a,b', 'diz "oi"', 'x\ny'], ['', '00013', 'ç']];
-    const csv = stringifyCsv(rows, ',');
-    expect(csv).toBe('"a,b","diz ""oi""","x\ny"\r\n,00013,ç\r\n');
-    expect(parseCsv(csv, ',')).toEqual(rows);
-  });
-
-  it('detecta o delimitador', () => {
-    expect(detectDelimiter('a;b;c\n1,5;2;3')).toBe(';');
-    expect(detectDelimiter('a,b,c')).toBe(',');
-    expect(detectDelimiter('a\tb')).toBe('\t');
+  it('usa aspas só quando o valor precisa', () => {
+    const rows = [['a,b', 'diz "oi"', 'x\ny'], ['', '00013', 'ç;']];
+    expect(stringifyCsv(rows, ',')).toBe('"a,b","diz ""oi""","x\ny"\r\n,00013,ç;\r\n');
+    expect(stringifyCsv([['a,b', 'c;d']], ';')).toBe('a,b;"c;d"\r\n');
   });
 });
 
-describe('exportação', () => {
-  it('gera um único arquivo com pais antes dos filhos', () => {
-    const files = buildCsvFiles(project());
-    expect(files).toHaveLength(1);
-    const [header, ...rows] = parseCsv(files[0]!.content, ',');
-    const column = (label: string) => rows.map((row) => row[header!.indexOf(label)]);
-    expect(column('Código')).toEqual(['S-0001', 'P-0001', 'A-0001']);
-    expect(column('Código do pai')).toEqual(['', 'S-0001', 'P-0001']);
-    expect(column('Tipo do pai (S/P/A)')).toEqual(['', 'S', 'P']);
-    expect(column('Organização')).toEqual(['ORG1', 'ORG1', 'ORG2']);
-    expect(column('Data de comissionamento')).toEqual(['01/02/2026', '01/02/2026', '01/02/2026']);
-    expect(column('Número de série')).toEqual(['', '', '00013']);
-    expect(column('Descrição')[0]).toBe('Bomba 2", vazão, água');
-  });
-
-  it('separa um arquivo por tela e omite os vazios', () => {
-    const base = project();
-    const layout = { ...base.layout, files: createFilePerType() };
-    const names = (nodes: EquipmentNode[]) =>
-      buildCsvFiles({ ...base, layout, nodes }).map((file) => file.fileName);
-    expect(names(base.nodes)).toEqual(['1-sistema.csv', '2-posicao.csv', '3-ativo.csv']);
-    expect(names([base.nodes[2]!])).toEqual(['1-sistema.csv']);
-  });
-
-  it('reproduz o cabeçalho do modelo do EAM e mapeia as colunas', () => {
-    const template = '\uFEFFOSOBJA;;;;\r\nAsset;Description;Position;Status;Desconhecida\r\n';
-    const { delimiter, ...file } = readTemplate(template, ['A']);
-    expect(file.headerRowCount).toBe(2);
-    expect(file.columns.map((column) => column.source)).toEqual([
-      'code', 'description', 'parentPosition', 'status', 'empty',
+describe('formato em lista única', () => {
+  it('reproduz a planilha de exemplo', () => {
+    const transp = (category: string) => ({ class: 'TRANSP', category });
+    const nodes = [
+      node('f', 'S', null, 'Fábrica de pisos 1 (Torwegge)'),
+      node('a', 'S', 'f', 'Área de abastecimento de painéis'),
+      node('b', 'S', 'f', 'Transporte alinhador de painéis', transp('TRANSP_R')),
+      node('c', 'S', 'f', 'Serra multilâminas Paul', { class: 'serra', category: 'serra_mult_l ' }),
+    ];
+    expect(buildCsvFiles(project({ nodes }))).toEqual([
+      {
+        fileName: 'Fábrica.csv',
+        content: [
+          'Parent ID,Parent category,ID,Description,Category,Criticidade,Classe,Categoria',
+          '1004,S,10000,Fábrica de pisos 1 (Torwegge),S,A3,,',
+          '10000,S,10001,Área de abastecimento de painéis,S,A3,,',
+          '10000,S,10002,Transporte alinhador de painéis,S,A3,TRANSP,TRANSP_R',
+          '10000,S,10003,Serra multilâminas Paul,S,A3,SERRA,SERRA_MULT_L',
+          '',
+        ].join('\r\n'),
+      },
     ]);
-    file.columns[3] = { source: 'constant', constant: 'I' };
-    const base = project();
-    const layout = {
-      ...base.layout,
-      delimiter,
-      files: [{ ...createFilePerType()[2]!, ...file }],
-    };
-    expect(buildCsvFiles({ ...base, layout })[0]!.content).toBe(
-      'OSOBJA;;;;\r\nAsset;Description;Position;Status;Desconhecida\r\nA-0001;Item at-1;P-0001;I;\r\n',
-    );
   });
 
-  it('trata modelo já preenchido como tendo uma linha de cabeçalho', () => {
-    const rows = Array.from({ length: 30 }, (_, i) => `C${i},D${i}`).join('\n');
-    const file = readTemplate(`Code,Description\n${rows}`, ['S']);
-    expect(file.headerRowCount).toBe(1);
-    expect(file.templateRows).toHaveLength(10);
+  it('deixa o pai em branco quando não há item acima no EAM', () => {
+    const { eam } = project();
+    const nodes = [node('f', 'S', null, 'Fábrica', { criticality: 'B1' })];
+    const [table] = buildTables(project({ nodes, eam: { ...eam, parentId: ' ' } }));
+    expect(table!.rows).toEqual([['', '', '10000', 'Fábrica', 'S', 'B1', '', '']]);
   });
 
-  it('recusa planilha do Excel e arquivo vazio', () => {
-    expect(() => readTemplate('PK\u0003\u0004\0', ['S'])).toThrow(/Excel/);
-    expect(() => readTemplate(' \n,,\n', ['S'])).toThrow(/vazio/);
+  it('marca UTF-8 só quando pedido e não gera arquivo sem itens', () => {
+    const nodes = [node('f', 'S', null, 'Fábrica')];
+    const { csv } = project();
+    expect(buildCsvFiles(project({ nodes }))[0]!.content.startsWith('Parent')).toBe(true);
+    const [file] = buildCsvFiles(project({ nodes, csv: { ...csv, bom: true } }));
+    expect(file!.content.startsWith('\uFEFFParent')).toBe(true);
+    expect(buildCsvFiles(project())).toEqual([]);
+  });
+});
+
+describe('formato separado por tipo', () => {
+  const nodes = [
+    node('s', 'S', null, 'Silo seco'),
+    node('p', 'P', 's', 'Motor da rosca'),
+    node('a', 'A', 'p', 'Acoplamento'),
+    node('v', 'A', 's', 'Válvula'),
+  ];
+  const csv = { ...createProject().csv, format: 'perType' as const };
+
+  it('gera Sistemas, Posições e Ativos com as 14 colunas', () => {
+    const files = buildCsvFiles(project({ nodes, csv }));
+    expect(files.map((file) => file.fileName)).toEqual([
+      'Fábrica - 1 Sistemas.csv',
+      'Fábrica - 2 Posições.csv',
+      'Fábrica - 3 Ativos.csv',
+    ]);
+    expect(files[2]!.content.split('\r\n')).toEqual([
+      'Código de ativo,Parent category,Ativo,Descrição,Tipo,Código secundário,Organização do ativo,Data de início de operação,Departamento,Organização,Status,Estado,Organização secundária,Nível crítico',
+      '10000,S,10002,Válvula,A,10002,ORG-1,21/10/2022,*,ORG-1,I,GOOD,ORG-1,A3',
+      '10001,P,10003,Acoplamento,A,10003,ORG-1,21/10/2022,*,ORG-1,I,GOOD,ORG-1,A3',
+      '',
+    ]);
   });
 
-  it('interpreta "Position" conforme a tela', () => {
-    expect(suggestSource(['Position'], ['P'])).toBe('code');
-    expect(suggestSource(['Position'], ['A'])).toBe('parentPosition');
-    expect(suggestSource(['Position'], ['S', 'P', 'A'])).toBe('empty');
-  });
-
-  it('formata datas sem alterar valores inesperados', () => {
-    expect(formatDate('2026-12-31', 'MM/DD/YYYY')).toBe('12/31/2026');
-    expect(formatDate('', 'DD/MM/YYYY')).toBe('');
+  it('omite o tipo que não tem itens', () => {
+    const tables = buildTables(project({ nodes: nodes.slice(0, 1), csv }));
+    expect(tables.map((table) => table.name)).toEqual(['1 Sistemas']);
   });
 });
 
 describe('arquivo de projeto', () => {
+  const nodes = [node('s', 'S', null, 'Silo', { class: 'SILO' }), node('a', 'A', 's', 'Sensor')];
+
   it('salva e reabre sem perdas', () => {
-    expect(parseProject(JSON.stringify(project()))).toEqual(project());
+    const saved = project({ nodes, issuedIds: { s: 10000 } });
+    expect(parseProject(JSON.stringify(saved))).toEqual(saved);
   });
 
-  it('abre projetos salvos quando o código ainda era digitado', () => {
-    const old = { ...project(), nodes: project().nodes.map((other) => ({ ...other, code: 'X' })) };
-    expect(parseProject(JSON.stringify(old))).toEqual(project());
+  it('abre projetos de versões anteriores do app', () => {
+    const old = {
+      schemaVersion: 1,
+      name: 'Antigo',
+      defaults: { organization: 'ORG1' },
+      nodes: nodes.map((other) => ({
+        ...other,
+        code: 'X',
+        attributes: { ...other.attributes, serialNumber: '1' },
+      })),
+      layout: { delimiter: ';' },
+    };
+    expect(parseProject(JSON.stringify(old))).toEqual({ ...createProject(), name: 'Antigo', nodes });
   });
 
   it('recusa conteúdo inválido, pai inexistente e ciclos', () => {
-    const save = (nodes: EquipmentNode[]) => JSON.stringify(project({ nodes }));
+    const save = (list: EquipmentNode[]) => JSON.stringify(project({ nodes: list }));
     expect(() => parseProject('oi')).toThrow();
     expect(() => parseProject('{"nodes":[]}')).toThrow();
-    expect(() => parseProject(save([node('x', 'S', 'sumiu')]))).toThrow(/inconsistente/);
-    expect(() => parseProject(save([node('x', 'S', 'y'), node('y', 'S', 'x')]))).toThrow(/inconsistente/);
-    expect(() => parseProject(save([node('x', 'S', null), node('x', 'S', null)]))).toThrow(/inconsistente/);
+    expect(() => parseProject(save([node('x', 'S', 'sumiu', 'X')]))).toThrow(/inconsistente/);
+    expect(() => parseProject(save([node('x', 'S', 'y', 'X'), node('y', 'S', 'x', 'Y')]))).toThrow(/inconsistente/);
+    expect(() => parseProject(save([node('x', 'S', null, 'X'), node('x', 'S', null, 'X')]))).toThrow(/inconsistente/);
   });
 });

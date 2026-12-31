@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { TYPE_LABELS, TYPE_PLURALS } from '../domain/equipment';
+import { TYPE_LABELS, TYPE_PLURALS, normalizeCode } from '../domain/equipment';
 import type { EquipmentNode, EquipmentType } from '../domain/equipment';
 import { findNode, indexChildren } from '../domain/tree';
 import { describeNode } from '../domain/validation';
@@ -89,15 +89,17 @@ export function TypeBadge({ type }: { type: EquipmentType }) {
 
 function ItemText({ node, childCount }: { node: EquipmentNode; childCount: number }) {
   const description = node.description.trim();
+  const details = [
+    TYPE_LABELS[node.type],
+    normalizeCode(node.attributes.category) || normalizeCode(node.attributes.class),
+    childCount > 0 && `${childCount} abaixo`,
+  ];
   return (
     <span className="item-text">
       <strong className={description ? undefined : 'missing'}>
         {description || 'Sem descrição'}
       </strong>
-      <span>
-        {TYPE_LABELS[node.type]}
-        {childCount > 0 && ` · ${childCount} abaixo`}
-      </span>
+      <span>{details.filter(Boolean).join(' · ')}</span>
     </span>
   );
 }

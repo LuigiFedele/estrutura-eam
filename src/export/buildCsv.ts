@@ -1,87 +1,134 @@
-import { generateCodes } from '../domain/codes';
-import { resolveAttribute } from '../domain/equipment';
-import type { EquipmentNode } from '../domain/equipment';
+import { EQUIPMENT_TYPES, TYPE_PLURALS, normalizeCode } from '../domain/equipment';
+import type { EquipmentNode, EquipmentType } from '../domain/equipment';
+import { assignIds } from '../domain/ids';
 import type { Project } from '../domain/project';
-import { flattenTree, indexChildren } from '../domain/tree';
+import { listInIdOrder } from '../domain/tree';
 import { stringifyCsv } from './csv';
-import type { DateFormat, ExportColumn, ExportFile } from './layout';
 
-export function formatDate(isoDate: string, format: DateFormat): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate);
-  if (!match) return isoDate;
-  const [, year, month, day] = match as unknown as [string, string, string, string];
-  return format.replace('YYYY', year).replace('MM', month).replace('DD', day);
+export interface CsvTable {
+  /** Complemento do nome do arquivo; vazio quando há um só. */
+  name: string;
+  header: readonly string[];
+  rows: string[][];
 }
 
-function columnValue(
-  { source, constant }: ExportColumn,
-  node: EquipmentNode,
-  parent: EquipmentNode | undefined,
-  project: Project,
-  codes: ReadonlyMap<string, string>,
-): string {
-  const parentCode = parent ? codes.get(parent.id)! : '';
+const LIST_HEADER = [
+  'Parent ID',
+  'Parent category',
+  'ID',
+  'Description',
+  'Category',
+  'Criticidade',
+  'Classe',
+  'Categoria',
+] as const;
 
-  switch (source) {
-    case 'empty':
-      return '';
-    case 'constant':
-      return constant;
-    case 'code':
-      return codes.get(node.id)!;
-    case 'description':
-      return node.description.trim();
-    case 'type':
-      return node.type;
-    case 'parentCode':
-      return parentCode;
-    case 'parentType':
-      return parent?.type ?? '';
-    case 'parentOrganization':
-      return parent ? resolveAttribute(parent, 'organization', project.defaults) : '';
-    case 'parentSystem':
-      return parent?.type === 'S' ? parentCode : '';
-    case 'parentPosition':
-      return parent?.type === 'P' ? parentCode : '';
-    case 'parentAsset':
-      return parent?.type === 'A' ? parentCode : '';
-    case 'commissionDate':
-      return formatDate(resolveAttribute(node, source, project.defaults), project.layout.dateFormat);
-    default:
-      return resolveAttribute(node, source, project.defaults);
+const PER_TYPE_NAMES: Record<EquipmentType, { parentCode: string; code: string; owner: string }> = {
+  S: { parentCode: 'Código de sistema', code: 'Sistema', owner: 'Organização do sistema' },
+  P: { parentCode: 'Código de posição', code: 'Posição', owner: 'Organização da posição' },
+  A: { parentCode: 'Código de ativo', code: 'Ativo', owner: 'Organização do ativo' },
+};
+
+const perTypeHeader = (type: EquipmentType) => {
+  const { parentCode, code, owner } = PER_TYPE_NAMES[type];
+  return [
+    parentCode,
+    'Parent category',
+    code,
+    'Descrição',
+    'Tipo',
+    'Código secundário',
+    owner,
+    'Data de início de operação',
+    'Departamento',
+    'Organização',
+    'Status',
+    'Estado',
+    'Organização secundária',
+    'Nível crítico',
+  ];
+};
+
+/** `2026-01-27` → `27/01/2026`. */
+function formatDate(isoDate: string): string {
+  return isoDate.split('-').reverse().join('/');
+}
+
+interface ExportedItem {
+  node: EquipmentNode;
+  id: string;
+  parentId: string;
+  parentType: string;
+  criticality: string;
+}
+
+/** Itens na ordem dos IDs, em que o pai sempre vem antes dos filhos. */
+function listItems({ nodes, defaults, eam, issuedIds }: Project): ExportedItem[] {
+  const ids = assignIds({ nodes, eam, issuedIds });
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const eamParentId = eam.parentId.trim();
+  return listInIdOrder(nodes).map((node) => {
+    const parent = node.parentId === null ? undefined : byId.get(node.parentId);
+    return {
+      node,
+      id: String(ids[node.id]),
+      parentId: parent ? String(ids[parent.id]) : eamParentId,
+      parentType: parent?.type ?? (eamParentId ? eam.parentType : ''),
+      criticality: normalizeCode(node.attributes.criticality) || normalizeCode(defaults.criticality),
+    };
+  });
+}
+
+/** Conteúdo do CSV no formato escolhido. Tabelas sem nenhum item são omitidas. */
+export function buildTables(project: Project): CsvTable[] {
+  const items = listItems(project);
+  if (project.csv.format === 'list') {
+    const rows = items.map(({ node, id, parentId, parentType, criticality }) => [
+      parentId,
+      parentType,
+      id,
+      node.description.trim(),
+      node.type,
+      criticality,
+      normalizeCode(node.attributes.class),
+      normalizeCode(node.attributes.category),
+    ]);
+    return rows.length > 0 ? [{ name: '', header: LIST_HEADER, rows }] : [];
   }
+
+  const { eam } = project;
+  const organization = eam.organization.trim();
+  return EQUIPMENT_TYPES.map((type, i) => ({
+    name: `${i + 1} ${TYPE_PLURALS[type]}`, // o número indica a ordem de importação
+    header: perTypeHeader(type),
+    rows: items
+      .filter(({ node }) => node.type === type)
+      .map(({ node, id, parentId, parentType, criticality }) => [
+        parentId,
+        parentType,
+        id,
+        node.description.trim(),
+        type,
+        id,
+        organization,
+        formatDate(eam.startDate),
+        eam.department.trim(),
+        organization,
+        eam.status.trim(),
+        eam.condition.trim(),
+        organization,
+        criticality,
+      ]),
+  })).filter(({ rows }) => rows.length > 0);
 }
 
-/** Linhas de dados de um arquivo, com cada pai antes dos seus filhos. */
-export function buildDataRows(project: Project, file: ExportFile): string[][] {
-  const byId = new Map(project.nodes.map((node) => [node.id, node]));
-  const codes = generateCodes(project);
-  return flattenTree(indexChildren(project.nodes))
-    .filter(({ node }) => file.types.includes(node.type))
-    .map(({ node }) => {
-      const parent = node.parentId === null ? undefined : byId.get(node.parentId);
-      return file.columns.map((column) => columnValue(column, node, parent, project, codes));
-    });
-}
-
-export function buildHeaderRows(file: ExportFile): string[][] {
-  return file.templateRows
-    .slice(0, file.headerRowCount)
-    .map((row) => file.columns.map((_, column) => row[column] ?? ''));
-}
-
-export interface GeneratedFile {
-  fileName: string;
-  content: string;
-}
-
-/** Gera os CSVs do projeto; arquivos sem nenhum equipamento são omitidos. */
-export function buildCsvFiles(project: Project): GeneratedFile[] {
-  const { delimiter, bom, files } = project.layout;
-  return files.flatMap((file) => {
-    const rows = buildDataRows(project, file);
-    if (rows.length === 0) return [];
-    const csv = stringifyCsv([...buildHeaderRows(file), ...rows], delimiter);
-    return [{ fileName: `${file.name}.csv`, content: bom ? `\uFEFF${csv}` : csv }];
+export function buildCsvFiles(project: Project): { fileName: string; content: string }[] {
+  const { delimiter, bom } = project.csv;
+  return buildTables(project).map(({ name, header, rows }) => {
+    const csv = stringifyCsv([header, ...rows], delimiter);
+    return {
+      fileName: `${[project.name.trim() || 'estrutura', name].filter(Boolean).join(' - ')}.csv`,
+      content: bom ? `\uFEFF${csv}` : csv, // a marca ajuda o Excel com os acentos
+    };
   });
 }

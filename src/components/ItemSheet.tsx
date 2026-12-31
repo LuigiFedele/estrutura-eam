@@ -1,13 +1,8 @@
-import {
-  ATTRIBUTES,
-  ATTRIBUTE_KEYS,
-  EQUIPMENT_TYPES,
-  TYPE_LABELS,
-} from '../domain/equipment';
-import type { AttributeKey, EquipmentNode } from '../domain/equipment';
+import { listClassifications } from '../domain/catalog';
+import { EQUIPMENT_TYPES, TYPE_LABELS, normalizeCode } from '../domain/equipment';
+import type { EquipmentNode } from '../domain/equipment';
 import { allowedTypesFor } from '../domain/tree';
 import type { Issue } from '../domain/validation';
-import { formatDate } from '../export/buildCsv';
 import { useProjectStore } from '../store/projectStore';
 import { Field } from './Field';
 import { Icon } from './Icon';
@@ -16,14 +11,30 @@ import { duplicateNode, removeNode } from './actions';
 import { closeSheet, startMoving } from './ui';
 
 export function ItemSheet({ node, issues }: { node: EquipmentNode; issues: Issue[] }) {
-  const nodes = useProjectStore((state) => state.project.nodes);
-  const { setNodeDescription, setNodeType, endEditing } = useProjectStore.getState();
+  const { nodes, defaults, issuedIds } = useProjectStore((state) => state.project);
+  const { setNodeDescription, setNodeType, setNodeAttributes, endEditing } =
+    useProjectStore.getState();
   const allowedTypes = allowedTypesFor(nodes, node.id);
-  const keys = ATTRIBUTE_KEYS.filter((key) => ATTRIBUTES[key].types.includes(node.type));
+  const issuedId = issuedIds[node.id];
+
+  const known = listClassifications(nodes);
+  const currentClass = normalizeCode(node.attributes.class);
+  const classes = [...new Set(known.map((item) => item.class))];
+  const categories = known.filter((item) => !currentClass || item.class === currentClass);
+  const inheritedCriticality = !node.attributes.criticality && normalizeCode(defaults.criticality);
+
+  const setCategory = (category: string) => {
+    // A categoria já diz qual é a classe; só completa se a classe estiver em branco.
+    const match = known.find((item) => item.category === normalizeCode(category));
+    setNodeAttributes(node.id, {
+      category,
+      class: currentClass || !match ? node.attributes.class : match.class,
+    });
+  };
 
   return (
     <Sheet
-      title={TYPE_LABELS[node.type]}
+      title={TYPE_LABELS[node.type] + (issuedId === undefined ? '' : ` · ID ${issuedId}`)}
       footer={
         <button type="submit" form="item-form" className="primary">
           Pronto
@@ -85,35 +96,31 @@ export function ItemSheet({ node, issues }: { node: EquipmentNode; issues: Issue
             ))}
           </fieldset>
         )}
-        {/* Primeiro o que é próprio do item; o que costuma vir do padrão fica no fim. */}
         <div className="field-grid">
-          {keys
-            .toSorted((a, b) => Number(ATTRIBUTES[a].hasDefault) - Number(ATTRIBUTES[b].hasDefault))
-            .map((key) => (
-              <AttributeField key={key} node={node} attribute={key} />
-            ))}
+          <Field
+            label="Classe"
+            isCode
+            options={classes}
+            value={node.attributes.class ?? ''}
+            onChange={(value) => setNodeAttributes(node.id, { class: value })}
+          />
+          <Field
+            label="Categoria"
+            isCode
+            options={categories.map((item) => item.category)}
+            value={node.attributes.category ?? ''}
+            onChange={setCategory}
+          />
+          <Field
+            label="Criticidade"
+            isCode
+            value={node.attributes.criticality ?? ''}
+            placeholder={inheritedCriticality || undefined}
+            hint={inheritedCriticality ? `Padrão do projeto: ${inheritedCriticality}` : undefined}
+            onChange={(criticality) => setNodeAttributes(node.id, { criticality })}
+          />
         </div>
       </form>
     </Sheet>
-  );
-}
-
-function AttributeField({ node, attribute }: { node: EquipmentNode; attribute: AttributeKey }) {
-  const defaults = useProjectStore((state) => state.project.defaults);
-  const setNodeAttribute = useProjectStore((state) => state.setNodeAttribute);
-  const { label, inputType, hasDefault } = ATTRIBUTES[attribute];
-  const inherited = hasDefault && !node.attributes[attribute] ? defaults[attribute] : undefined;
-  return (
-    <Field
-      label={label}
-      type={inputType ?? 'text'}
-      value={node.attributes[attribute] ?? ''}
-      placeholder={inherited}
-      hint={
-        inherited &&
-        `Padrão do projeto: ${inputType === 'date' ? formatDate(inherited, 'DD/MM/YYYY') : inherited}`
-      }
-      onChange={(value) => setNodeAttribute(node.id, attribute, value)}
-    />
   );
 }

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { classificationKey, listClassifications, suggestClassification } from '../domain/catalog';
 import { EQUIPMENT_TYPES, TYPE_LABELS } from '../domain/equipment';
 import type { EquipmentNode, EquipmentType } from '../domain/equipment';
 import { canBeChildOf } from '../domain/tree';
@@ -35,17 +36,30 @@ export function Composer({ parent }: { parent: EquipmentNode | undefined }) {
   const addNode = useProjectStore((state) => state.addNode);
   const [chosenType, setChosenType] = useState(() => initialType(nodes, parent));
   const [description, setDescription] = useState('');
+  /** `null` = a pessoa não escolheu; vale a do último item com a mesma descrição. */
+  const [chosenKey, setChosenKey] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   const types = EQUIPMENT_TYPES.filter((type) => canBeChildOf(type, parent?.type));
   const type = types.includes(chosenType) ? chosenType : types[0]!;
 
+  const classifications = listClassifications(nodes);
+  const suggested = suggestClassification(nodes, description);
+  const key = chosenKey ?? (suggested ? classificationKey(suggested) : '');
+  const classification = classifications.find((item) => classificationKey(item) === key);
+
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     input.current?.focus();
     if (!description.trim()) return;
-    addNode(type, parent?.id ?? null, description.trim());
+    addNode({
+      type,
+      parentId: parent?.id ?? null,
+      description: description.trim(),
+      attributes: classification ? { ...classification } : {},
+    });
     setDescription('');
+    setChosenKey(null);
   };
 
   return (
@@ -67,6 +81,28 @@ export function Composer({ parent }: { parent: EquipmentNode | undefined }) {
           </button>
         ))}
       </div>
+      <select
+        className="composer-category"
+        aria-label="Classe e categoria"
+        value={key}
+        onChange={(event) => {
+          setChosenKey(event.target.value);
+          input.current?.focus();
+        }}
+      >
+        <option value="">Categoria</option>
+        {[...new Set(classifications.map((item) => item.class))].map((className) => (
+          <optgroup key={className} label={className}>
+            {classifications
+              .filter((item) => item.class === className)
+              .map((item) => (
+                <option key={item.category} value={classificationKey(item)}>
+                  {item.category}
+                </option>
+              ))}
+          </optgroup>
+        ))}
+      </select>
       <input
         ref={input}
         id={COMPOSER_INPUT_ID}
