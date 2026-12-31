@@ -11,8 +11,8 @@ npm install
 npm run dev
 ```
 
-Para abrir no celular ou tablet pela mesma rede Wi-Fi, use `npm run dev -- --host` e acesse o
-endereço *Network* que aparecer. Instalar, usar sem internet e compartilhar arquivos só
+Para abrir no celular ou tablet pela mesma rede Wi-Fi, use `npm run build` e depois
+`npx vite preview --host`, e acesse o endereço *Network* que aparecer. Instalar, usar sem internet e compartilhar arquivos só
 funcionam com o site publicado em https.
 
 | Comando         | O que faz                                    |
@@ -27,8 +27,6 @@ funcionam com o site publicado em https.
 - **Criar:** escolha o tipo na barra de baixo, digite a descrição e dê Enter.
 - **Entrar:** toque no item para ver e criar o que fica abaixo dele. O voltar do aparelho volta.
 - **⋮** abre os outros campos e as ações **Duplicar** (leva tudo que está abaixo), **Mover** (navegue até o destino e confirme) e **Remover**.
-- **Categoria:** escolha ao lado do tipo. Ao repetir uma descrição, o app sugere a mesma
-  categoria. Uma nova é digitada em **⋮** e passa a aparecer na lista.
 - **Projeto:** toque no nome do projeto para informar a criticidade padrão, o primeiro ID e o
   item do EAM que vai receber a estrutura.
 
@@ -42,11 +40,14 @@ projeto, e o Safari pode apagá-lo após dias sem uso se o app não estiver na t
 
 Há dois formatos, escolhidos na tela do CSV (`src/export/buildCsv.ts`):
 
-- **Lista única:** 8 colunas (`Parent ID`, `Parent category`, `ID`, `Description`, `Category`,
-  `Criticidade`, `Classe`, `Categoria`).
+- **Lista única:** 6 colunas (`Parent ID`, `Parent category`, `ID`, `Description`, `Category`,
+  `Criticidade`).
 - **Separado por tipo:** um arquivo para Sistemas, outro para Posições e outro para Ativos, com
-  14 colunas. Organização, data, departamento, status e estado são informados uma vez no projeto.
-  Não leva classe nem categoria.
+  14 colunas. Organização, data e departamento são informados uma vez no projeto; status e
+  estado saem sempre `I` e `GOOD`.
+
+O app é só para o cadastro rápido da planta: classe, categoria e os demais dados são
+preenchidos direto no EAM, por isso não saem no CSV.
 
 Nenhum dos dois foi testado no Import Utility ainda.
 
@@ -70,7 +71,7 @@ faixa livre, diferente para cada projeto ou aparelho.
 
 ```
 src/
-  domain/      tipos, árvore, numeração, categorias e validação (funções puras)
+  domain/      tipos, árvore, numeração e validação (funções puras)
   export/      colunas e geração dos CSVs (funções puras)
   storage/     localStorage, arquivo de projeto e downloads
   store/       estado do app e desfazer/refazer

@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { listClassifications, suggestClassification } from './catalog';
 import type { EquipmentNode, EquipmentType } from './equipment';
 import { assignIds, nextId } from './ids';
 import { createNextProject, createProject } from './project';
@@ -126,26 +125,6 @@ describe('IDs', () => {
     const next = createNextProject(issued);
     expect(next).toMatchObject({ nodes: [], issuedIds: {}, defaults: { criticality: 'A3' } });
     expect(next.eam.firstId).toBe('105');
-  });
-});
-
-describe('classes e categorias', () => {
-  const classified = {
-    ...node('m', 'A'),
-    description: 'Motor elétrico',
-    attributes: { class: ' motor', category: 'motor_e' },
-  };
-
-  it('soma as usadas no projeto às conhecidas', () => {
-    const list = listClassifications([classified, classified]);
-    expect(list.filter((item) => item.class === 'MOTOR')).toEqual([{ class: 'MOTOR', category: 'MOTOR_E' }]);
-    expect(list).toContainEqual({ class: 'TRANSP', category: 'TRANSP_R' });
-  });
-
-  it('sugere só quando a descrição é a mesma', () => {
-    expect(suggestClassification([classified], 'motor eletrico')?.category).toBe('MOTOR_E');
-    expect(suggestClassification([classified], 'motor')).toBeUndefined();
-    expect(suggestClassification([classified], ' ')).toBeUndefined();
   });
 });
 

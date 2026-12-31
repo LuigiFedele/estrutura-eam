@@ -114,18 +114,6 @@ export function ProjectSheet() {
                 value={eam.department}
                 onChange={(department) => updateEam({ department })}
               />
-              <Field
-                label="Status"
-                isCode
-                value={eam.status}
-                onChange={(status) => updateEam({ status })}
-              />
-              <Field
-                label="Estado"
-                isCode
-                value={eam.condition}
-                onChange={(condition) => updateEam({ condition })}
-              />
             </div>
           </>
         )}

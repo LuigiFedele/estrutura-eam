@@ -13,7 +13,7 @@ describe('projectStore', () => {
   });
 
   const add = (description: string, type: EquipmentType = 'S', parentId: string | null = null) => {
-    store().addNode({ type, parentId, description, attributes: {} });
+    store().addNode({ type, parentId, description });
     return store().project.nodes.at(-1)!.id;
   };
 
@@ -65,7 +65,7 @@ describe('projectStore', () => {
   it('não registra nada quando a ação é inválida', () => {
     const asset = add('A', 'A');
     const { past } = store();
-    store().addNode({ type: 'P', parentId: asset, description: 'B', attributes: {} });
+    store().addNode({ type: 'P', parentId: asset, description: 'B' });
     store().moveNodeTo(asset, asset);
     expect(items()).toEqual(['A']);
     expect(store().past).toBe(past);

@@ -1,4 +1,3 @@
-import { listClassifications } from '../domain/catalog';
 import { EQUIPMENT_TYPES, TYPE_LABELS, normalizeCode } from '../domain/equipment';
 import type { EquipmentNode } from '../domain/equipment';
 import { allowedTypesFor } from '../domain/tree';
@@ -17,20 +16,7 @@ export function ItemSheet({ node, issues }: { node: EquipmentNode; issues: Issue
   const allowedTypes = allowedTypesFor(nodes, node.id);
   const issuedId = issuedIds[node.id];
 
-  const known = listClassifications(nodes);
-  const currentClass = normalizeCode(node.attributes.class);
-  const classes = [...new Set(known.map((item) => item.class))];
-  const categories = known.filter((item) => !currentClass || item.class === currentClass);
   const inheritedCriticality = !node.attributes.criticality && normalizeCode(defaults.criticality);
-
-  const setCategory = (category: string) => {
-    // A categoria já diz qual é a classe; só completa se a classe estiver em branco.
-    const match = known.find((item) => item.category === normalizeCode(category));
-    setNodeAttributes(node.id, {
-      category,
-      class: currentClass || !match ? node.attributes.class : match.class,
-    });
-  };
 
   return (
     <Sheet
@@ -96,30 +82,14 @@ export function ItemSheet({ node, issues }: { node: EquipmentNode; issues: Issue
             ))}
           </fieldset>
         )}
-        <div className="field-grid">
-          <Field
-            label="Classe"
-            isCode
-            options={classes}
-            value={node.attributes.class ?? ''}
-            onChange={(value) => setNodeAttributes(node.id, { class: value })}
-          />
-          <Field
-            label="Categoria"
-            isCode
-            options={categories.map((item) => item.category)}
-            value={node.attributes.category ?? ''}
-            onChange={setCategory}
-          />
-          <Field
-            label="Criticidade"
-            isCode
-            value={node.attributes.criticality ?? ''}
-            placeholder={inheritedCriticality || undefined}
-            hint={inheritedCriticality ? `Padrão do projeto: ${inheritedCriticality}` : undefined}
-            onChange={(criticality) => setNodeAttributes(node.id, { criticality })}
-          />
-        </div>
+        <Field
+          label="Criticidade"
+          isCode
+          value={node.attributes.criticality ?? ''}
+          placeholder={inheritedCriticality || undefined}
+          hint={inheritedCriticality ? `Padrão do projeto: ${inheritedCriticality}` : undefined}
+          onChange={(criticality) => setNodeAttributes(node.id, { criticality })}
+        />
       </form>
     </Sheet>
   );

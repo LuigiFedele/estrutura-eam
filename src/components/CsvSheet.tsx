@@ -14,7 +14,7 @@ const MAX_LISTED_ISSUES = 50;
 const PREVIEW_ROWS = 5;
 
 const FORMAT_LABELS: Record<CsvFormat, string> = {
-  list: 'Lista única, com classe e categoria',
+  list: 'Lista única',
   perType: 'Sistemas, Posições e Ativos separados',
 };
 

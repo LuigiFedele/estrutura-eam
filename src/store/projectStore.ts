@@ -31,7 +31,7 @@ interface ProjectState {
   setCurrent: (id: string | null) => void;
   setCollapsed: (id: string, collapsed: boolean) => void;
 
-  addNode: (values: Omit<EquipmentNode, 'id'>) => void;
+  addNode: (values: Pick<EquipmentNode, 'type' | 'parentId' | 'description'>) => void;
   duplicateNode: (id: string) => void;
   setNodeDescription: (id: string, description: string) => void;
   setNodeType: (id: string, type: EquipmentType) => void;
@@ -127,7 +127,7 @@ export const useProjectStore = create<ProjectState>()((set) => {
       change((state) => {
         const { nodes } = state.project;
         if (!canBeChildOf(values.type, findNode(nodes, values.parentId)?.type)) return null;
-        const node = { ...values, id: createId() };
+        const node = { ...values, id: createId(), attributes: {} };
         return { project: { nodes: [...nodes, node] }, highlightedId: node.id };
       }),
 

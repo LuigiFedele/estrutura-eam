@@ -41,22 +41,21 @@ describe('CSV', () => {
 
 describe('formato em lista única', () => {
   it('reproduz a planilha de exemplo', () => {
-    const transp = (category: string) => ({ class: 'TRANSP', category });
     const nodes = [
       node('f', 'S', null, 'Fábrica de pisos 1 (Torwegge)'),
       node('a', 'S', 'f', 'Área de abastecimento de painéis'),
-      node('b', 'S', 'f', 'Transporte alinhador de painéis', transp('TRANSP_R')),
-      node('c', 'S', 'f', 'Serra multilâminas Paul', { class: 'serra', category: 'serra_mult_l ' }),
+      node('b', 'S', 'f', 'Transporte alinhador de painéis'),
+      node('c', 'S', 'f', 'Serra multilâminas Paul', { criticality: ' b1' }),
     ];
     expect(buildCsvFiles(project({ nodes }))).toEqual([
       {
         fileName: 'Fábrica.csv',
         content: [
-          'Parent ID,Parent category,ID,Description,Category,Criticidade,Classe,Categoria',
-          '1004,S,10000,Fábrica de pisos 1 (Torwegge),S,A3,,',
-          '10000,S,10001,Área de abastecimento de painéis,S,A3,,',
-          '10000,S,10002,Transporte alinhador de painéis,S,A3,TRANSP,TRANSP_R',
-          '10000,S,10003,Serra multilâminas Paul,S,A3,SERRA,SERRA_MULT_L',
+          'Parent ID,Parent category,ID,Description,Category,Criticidade',
+          '1004,S,10000,Fábrica de pisos 1 (Torwegge),S,A3',
+          '10000,S,10001,Área de abastecimento de painéis,S,A3',
+          '10000,S,10002,Transporte alinhador de painéis,S,A3',
+          '10000,S,10003,Serra multilâminas Paul,S,B1',
           '',
         ].join('\r\n'),
       },
@@ -67,7 +66,7 @@ describe('formato em lista única', () => {
     const { eam } = project();
     const nodes = [node('f', 'S', null, 'Fábrica', { criticality: 'B1' })];
     const [table] = buildTables(project({ nodes, eam: { ...eam, parentId: ' ' } }));
-    expect(table!.rows).toEqual([['', '', '10000', 'Fábrica', 'S', 'B1', '', '']]);
+    expect(table!.rows).toEqual([['', '', '10000', 'Fábrica', 'S', 'B1']]);
   });
 
   it('marca UTF-8 só quando pedido e não gera arquivo sem itens', () => {
@@ -111,7 +110,7 @@ describe('formato separado por tipo', () => {
 });
 
 describe('arquivo de projeto', () => {
-  const nodes = [node('s', 'S', null, 'Silo', { class: 'SILO' }), node('a', 'A', 's', 'Sensor')];
+  const nodes = [node('s', 'S', null, 'Silo', { criticality: 'A1' }), node('a', 'A', 's', 'Sensor')];
 
   it('salva e reabre sem perdas', () => {
     const saved = project({ nodes, issuedIds: { s: 10000 } });
@@ -126,8 +125,9 @@ describe('arquivo de projeto', () => {
       nodes: nodes.map((other) => ({
         ...other,
         code: 'X',
-        attributes: { ...other.attributes, serialNumber: '1' },
+        attributes: { ...other.attributes, class: 'TRANSP', category: 'TRANSP_R' },
       })),
+      eam: { ...createProject().eam, status: 'I', condition: 'GOOD' },
       layout: { delimiter: ';' },
     };
     expect(parseProject(JSON.stringify(old))).toEqual({ ...createProject(), name: 'Antigo', nodes });

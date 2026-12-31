@@ -1,15 +1,13 @@
 import { useId } from 'react';
 import type { InputHTMLAttributes } from 'react';
 
-interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'list'> {
+interface FieldProps extends Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'> {
   label: string;
   hint?: string | undefined;
   value: string;
   onChange: (value: string) => void;
   /** Código do EAM: mostra em maiúsculas e desliga o corretor do teclado. */
   isCode?: boolean;
-  /** Sugestões; continua dando para digitar outro valor. */
-  options?: readonly string[];
 }
 
 const CODE_PROPS = {
@@ -19,7 +17,7 @@ const CODE_PROPS = {
   spellCheck: false,
 } as const;
 
-export function Field({ label, hint, onChange, isCode, options, ...input }: FieldProps) {
+export function Field({ label, hint, onChange, isCode, ...input }: FieldProps) {
   const id = useId();
   return (
     <div className="field">
@@ -30,17 +28,9 @@ export function Field({ label, hint, onChange, isCode, options, ...input }: Fiel
         {...(isCode && CODE_PROPS)}
         {...input}
         id={id}
-        list={options && `${id}-options`}
         aria-describedby={hint ? `${id}-hint` : undefined}
         onChange={(event) => onChange(event.target.value)}
       />
-      {options && (
-        <datalist id={`${id}-options`}>
-          {options.map((option) => (
-            <option key={option} value={option} />
-          ))}
-        </datalist>
-      )}
       {hint && (
         <small id={`${id}-hint`} className="hint">
           {hint}

@@ -19,9 +19,11 @@ const LIST_HEADER = [
   'Description',
   'Category',
   'Criticidade',
-  'Classe',
-  'Categoria',
 ] as const;
+
+/* Iguais em todo cadastro novo; o que mudar depois é editado direto no EAM. */
+const STATUS = 'I';
+const CONDITION = 'GOOD';
 
 const PER_TYPE_NAMES: Record<EquipmentType, { parentCode: string; code: string; owner: string }> = {
   S: { parentCode: 'Código de sistema', code: 'Sistema', owner: 'Organização do sistema' },
@@ -90,8 +92,6 @@ export function buildTables(project: Project): CsvTable[] {
       node.description.trim(),
       node.type,
       criticality,
-      normalizeCode(node.attributes.class),
-      normalizeCode(node.attributes.category),
     ]);
     return rows.length > 0 ? [{ name: '', header: LIST_HEADER, rows }] : [];
   }
@@ -114,8 +114,8 @@ export function buildTables(project: Project): CsvTable[] {
         formatDate(eam.startDate),
         eam.department.trim(),
         organization,
-        eam.status.trim(),
-        eam.condition.trim(),
+        STATUS,
+        CONDITION,
         organization,
         criticality,
       ]),

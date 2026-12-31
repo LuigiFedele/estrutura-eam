@@ -22,8 +22,6 @@ export const ALLOWED_PARENTS: Record<EquipmentType, readonly EquipmentType[]> = 
 
 export interface Attributes {
   criticality?: string | undefined;
-  class?: string | undefined;
-  category?: string | undefined;
 }
 
 export interface EquipmentNode {
@@ -34,7 +32,7 @@ export interface EquipmentNode {
   attributes: Attributes;
 }
 
-/** Classe, categoria e criticidade são códigos em maiúsculas no EAM. */
+/** Os códigos ficam em maiúsculas no EAM. */
 export function normalizeCode(code: string | undefined): string {
   return (code ?? '').trim().toUpperCase();
 }

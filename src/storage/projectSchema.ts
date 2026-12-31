@@ -18,11 +18,7 @@ const projectSchema = z.object({
       type: z.enum(EQUIPMENT_TYPES),
       description: z.string(),
       parentId: z.string().nullable(),
-      attributes: z.object({
-        criticality: z.string().optional(),
-        class: z.string().optional(),
-        category: z.string().optional(),
-      }),
+      attributes: z.object({ criticality: z.string().optional() }),
     }),
   ),
   eam: z
@@ -33,8 +29,6 @@ const projectSchema = z.object({
       organization: z.string(),
       startDate: z.string(),
       department: z.string(),
-      status: z.string(),
-      condition: z.string(),
     })
     .default(empty.eam),
   issuedIds: z.record(z.string(), z.number().int().nonnegative()).default(empty.issuedIds),

@@ -3,7 +3,7 @@ import type { EquipmentNode, EquipmentType } from './equipment';
 import { nextId } from './ids';
 
 /**
- * `list`: um arquivo com tudo, em 8 colunas, incluindo classe e categoria.
+ * `list`: um arquivo com tudo, em 6 colunas.
  * `perType`: um arquivo para Sistemas, outro para Posições e outro para Ativos, em 14 colunas.
  */
 export type CsvFormat = 'list' | 'perType';
@@ -20,8 +20,6 @@ export interface EamSettings {
   /** Data de início de operação, como AAAA-MM-DD. */
   startDate: string;
   department: string;
-  status: string;
-  condition: string;
 }
 
 export interface Project {
@@ -51,8 +49,6 @@ export function createProject(): Project {
       organization: '',
       startDate: '',
       department: '*',
-      status: 'I',
-      condition: 'GOOD',
     },
     issuedIds: {},
     csv: { format: 'list', delimiter: ',', bom: false },
