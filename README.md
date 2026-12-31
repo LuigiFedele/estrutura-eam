@@ -22,6 +22,11 @@ funcionam com o site publicado em https.
 | `npm test`      | testes do domínio, da exportação e do estado |
 | `npm run lint`  | ESLint                                       |
 
+## Publicação
+
+O site é estático e o `netlify.toml` já traz a configuração do Netlify: `npm run build`, pasta
+`dist`. Com o repositório conectado, cada push na branch publicada atualiza o site.
+
 ## Como usar
 
 - **Criar:** escolha o tipo na barra de baixo, digite a descrição e dê Enter.

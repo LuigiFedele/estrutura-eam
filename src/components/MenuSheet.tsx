@@ -5,6 +5,8 @@ import { Sheet } from './Sheet';
 import { newProject, openProjectFile, saveFile } from './actions';
 import { openSheet } from './ui';
 
+const CONTACT_EMAIL = 'luigiffedele02@gmail.com';
+
 export function MenuSheet() {
   const nodes = useProjectStore((state) => state.project.nodes);
   const canRedo = useProjectStore((state) => state.future.length > 0);
@@ -40,6 +42,12 @@ export function MenuSheet() {
         O projeto fica guardado só neste aparelho. Salve o arquivo de vez em quando para ter uma
         cópia ou continuar em outro.
       </p>
+      <footer className="signature">
+        <p>
+          Desenvolvido por <strong>Luigi Fedele</strong>
+        </p>
+        <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>
+      </footer>
     </Sheet>
   );
 }

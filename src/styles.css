@@ -212,6 +212,9 @@ input[type='radio'], input[type='checkbox'] { flex: none; width: 22px; height: 2
 .field label, legend { font-size: 0.92rem; font-weight: 600; }
 .field-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr)); gap: 16px; }
 .hint { color: var(--muted); font-size: 0.9rem; }
+.signature { padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; text-align: center; }
+.signature strong { color: var(--ink); }
+.signature a { display: inline-flex; align-items: center; min-height: var(--touch); color: var(--teal-700); font-weight: 600; overflow-wrap: anywhere; }
 .choices { display: flex; flex-wrap: wrap; column-gap: 24px; }
 .choices label, .checkbox { display: flex; align-items: center; gap: 10px; min-height: var(--touch); }
 .checkbox { grid-column: 1 / -1; }
