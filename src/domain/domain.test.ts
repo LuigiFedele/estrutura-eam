@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { EquipmentNode, EquipmentType } from './equipment';
-import { assignIds, nextId } from './ids';
+import { assignIds } from './ids';
 import { createNextProject, createProject } from './project';
 import type { Project } from './project';
 import {
@@ -87,10 +87,7 @@ describe('árvore', () => {
 });
 
 describe('IDs', () => {
-  const project = (patch: Partial<Project> = {}): Project => {
-    const base = createProject();
-    return { ...base, eam: { ...base.eam, firstId: '100' }, nodes, ...patch };
-  };
+  const project = (patch: Partial<Project> = {}): Project => ({ ...createProject(), nodes, ...patch });
 
   it('numera os irmãos em sequência e depois o que está abaixo de cada um', () => {
     // r1 > (x > (x1 > x11, x2), y > y1) ; r2 > z
@@ -102,7 +99,7 @@ describe('IDs', () => {
     expect(Object.keys(ids).sort((a, b) => ids[a]! - ids[b]!)).toEqual([
       'r1', 'r2', 'x', 'y', 'x1', 'x2', 'x11', 'y1', 'z',
     ]);
-    expect(Math.min(...Object.values(ids))).toBe(100);
+    expect(Object.values(ids).sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
   });
 
   it('mantém os IDs que já saíram e não reaproveita os de itens removidos', () => {
@@ -111,28 +108,19 @@ describe('IDs', () => {
     const changed = project({ issuedIds, nodes: [node('novo', 'S'), ...withoutP1] });
     const ids = assignIds(changed);
     expect(ids).toMatchObject(issuedIds);
-    expect(ids.novo).toBe(105);
+    expect(ids.novo).toBe(6);
   });
 
-  it('só numera com o primeiro ID válido', () => {
-    const { eam } = project();
-    expect(nextId(project({ eam: { ...eam, firstId: '10a' } }))).toBeNull();
-    expect(assignIds(project({ eam: { ...eam, firstId: '' } }))).toEqual({});
-  });
-
-  it('o próximo projeto continua a numeração', () => {
+  it('o próximo projeto aproveita as configurações e recomeça a numeração', () => {
     const issued = project({ issuedIds: assignIds(project()), defaults: { criticality: 'A3' } });
     const next = createNextProject(issued);
     expect(next).toMatchObject({ nodes: [], issuedIds: {}, defaults: { criticality: 'A3' } });
-    expect(next.eam.firstId).toBe('105');
   });
 });
 
 describe('validação', () => {
   const issuesOf = (list: EquipmentNode[], patch: Partial<Project> = {}) => {
-    const base = createProject();
-    const eam = { ...base.eam, firstId: '100' };
-    return validateProject({ ...base, defaults: { criticality: 'A3' }, eam, nodes: list, ...patch });
+    return validateProject({ ...createProject(), defaults: { criticality: 'A3' }, nodes: list, ...patch });
   };
   const messages = (...args: Parameters<typeof issuesOf>) =>
     issuesOf(...args).map((issue) => `${issue.nodeId}: ${issue.message}`);
@@ -147,18 +135,14 @@ describe('validação', () => {
     expect(issue?.severity).toBe('warning');
   });
 
-  it('acusa hierarquia inválida, inclusive com o item acima no EAM', () => {
+  it('acusa hierarquia inválida', () => {
     expect(messages([node('p', 'P'), node('s', 'S', 'p')])).toEqual([
       's: Sistema não pode ficar abaixo de Posição',
     ]);
-    const { eam } = createProject();
-    const below = { eam: { ...eam, firstId: '1', parentId: '1004', parentType: 'P' as const } };
-    expect(messages([node('s', 'S')], below)).toEqual(['s: Sistema não pode ficar abaixo de Posição']);
   });
 
   it('pede os dados do projeto que faltam para o formato escolhido', () => {
-    const { eam, csv } = createProject();
-    expect(messages(nodes, { eam })).toEqual(['null: Informe o primeiro ID (só números)']);
+    const { csv } = createProject();
     expect(messages(nodes, { csv: { ...csv, format: 'perType' } })).toEqual([
       'null: Informe a organização',
       'null: Informe a data de início de operação',

@@ -1,6 +1,5 @@
 import { TYPE_LABELS, normalizeCode } from './equipment';
 import type { EquipmentNode } from './equipment';
-import { isValidFirstId } from './ids';
 import type { Project } from './project';
 import { canBeChildOf } from './tree';
 
@@ -28,14 +27,12 @@ export function validateProject({
   const report = (nodeId: string | null, severity: Issue['severity'], message: string) =>
     issues.push({ nodeId, severity, message });
 
-  if (!isValidFirstId(eam.firstId)) report(null, 'error', 'Informe o primeiro ID (só números)');
   if (csv.format === 'perType') {
     if (!eam.organization.trim()) report(null, 'error', 'Informe a organização');
     if (!eam.startDate) report(null, 'error', 'Informe a data de início de operação');
   }
 
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const rootParentType = eam.parentId.trim() ? eam.parentType : undefined;
   for (const node of nodes) {
     const { length } = node.description.trim();
     if (length === 0) report(node.id, 'error', 'Descrição não preenchida');
@@ -47,7 +44,7 @@ export function validateProject({
       );
     }
 
-    const parentType = node.parentId === null ? rootParentType : byId.get(node.parentId)?.type;
+    const parentType = node.parentId === null ? undefined : byId.get(node.parentId)?.type;
     if (!canBeChildOf(node.type, parentType)) {
       report(
         node.id,

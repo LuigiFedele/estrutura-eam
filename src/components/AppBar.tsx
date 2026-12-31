@@ -28,7 +28,7 @@ export function AppBar() {
       <button
         type="button"
         className="project-name"
-        aria-label={`Projeto ${name}: nome e numeração`}
+        aria-label={`Projeto ${name}: nome e valores padrão`}
         onClick={() => openSheet({ kind: 'project' })}
       >
         <strong>{name || 'Projeto sem nome'}</strong>

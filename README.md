@@ -26,9 +26,9 @@ funcionam com o site publicado em https.
 
 - **Criar:** escolha o tipo na barra de baixo, digite a descrição e dê Enter.
 - **Entrar:** toque no item para ver e criar o que fica abaixo dele. O voltar do aparelho volta.
+- **Renomear:** segure o item até o nome dele aparecer na barra de baixo, edite e dê Enter.
 - **⋮** abre os outros campos e as ações **Duplicar** (leva tudo que está abaixo), **Mover** (navegue até o destino e confirme) e **Remover**.
-- **Projeto:** toque no nome do projeto para informar a criticidade padrão, o primeiro ID e o
-  item do EAM que vai receber a estrutura.
+- **Projeto:** toque no nome do projeto para dar o nome e informar a criticidade padrão.
 
 ## Onde os dados ficam
 
@@ -51,14 +51,16 @@ preenchidos direto no EAM, por isso não saem no CSV.
 
 Nenhum dos dois foi testado no Import Utility ainda.
 
-### Numeração
+### IDs
 
-Sistemas, posições e ativos dividem uma sequência só (`src/domain/ids.ts`). Primeiro são
-numerados todos os irmãos; depois, tudo que está abaixo do primeiro, do segundo e assim por diante.
+Os IDs do CSV são provisórios: 1, 2, 3… (`src/domain/ids.ts`). Cada item já aponta para o ID do
+pai, e os da raiz saem com o pai em branco. A pessoa troca pelos números definitivos na planilha.
 
-O ID é fixado quando o CSV é gerado: nos próximos, os itens antigos mantêm o número e os novos
-continuam a sequência. O app não consulta o EAM, então o primeiro ID precisa ser o início de uma
-faixa livre, diferente para cada projeto ou aparelho.
+Sistemas, posições e ativos dividem a mesma sequência, na ordem usada no EAM: primeiro todos os
+irmãos; depois, tudo que está abaixo do primeiro, do segundo e assim por diante.
+
+Quem já saiu em um CSV mantém o número nos próximos e os itens novos continuam a sequência, para
+o mesmo ajuste valer de novo. Em **Projeto** dá para numerar de novo a partir do 1.
 
 ## Regras
 

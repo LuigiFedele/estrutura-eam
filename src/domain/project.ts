@@ -1,6 +1,5 @@
 import type { Delimiter } from '../export/csv';
-import type { EquipmentNode, EquipmentType } from './equipment';
-import { nextId } from './ids';
+import type { EquipmentNode } from './equipment';
 
 /**
  * `list`: um arquivo com tudo, em 6 colunas.
@@ -8,14 +7,8 @@ import { nextId } from './ids';
  */
 export type CsvFormat = 'list' | 'perType';
 
-/** Onde a estrutura entra no EAM e os dados iguais para todos os itens. */
+/** Dados iguais para todos os itens. Só o formato `perType` usa. */
 export interface EamSettings {
-  /** Número do primeiro item; os demais seguem em sequência. Só dígitos. */
-  firstId: string;
-  /** Item que já existe no EAM e fica acima dos itens da raiz. Pode ficar vazio. */
-  parentId: string;
-  parentType: EquipmentType;
-  /** Daqui para baixo, só o formato `perType` usa. */
   organization: string;
   /** Data de início de operação, como AAAA-MM-DD. */
   startDate: string;
@@ -43,9 +36,6 @@ export function createProject(): Project {
     defaults: {},
     nodes: [],
     eam: {
-      firstId: '',
-      parentId: '',
-      parentType: 'S',
       organization: '',
       startDate: '',
       department: '*',
@@ -55,12 +45,9 @@ export function createProject(): Project {
   };
 }
 
-/** Projeto vazio que aproveita as configurações e continua a numeração do anterior. */
-export function createNextProject(previous: Project): Project {
-  const { defaults, csv, eam } = previous;
-  const next = nextId(previous);
-  const firstId = next === null ? eam.firstId : String(next);
-  return { ...createProject(), defaults, csv, eam: { ...eam, firstId } };
+/** Projeto vazio que aproveita as configurações do anterior. */
+export function createNextProject({ defaults, csv, eam }: Project): Project {
+  return { ...createProject(), defaults, csv, eam };
 }
 
 /** `crypto.randomUUID` só existe em https/localhost; isto também funciona pelo IP da rede. */

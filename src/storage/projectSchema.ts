@@ -23,9 +23,6 @@ const projectSchema = z.object({
   ),
   eam: z
     .object({
-      firstId: z.string(),
-      parentId: z.string(),
-      parentType: z.enum(EQUIPMENT_TYPES),
       organization: z.string(),
       startDate: z.string(),
       department: z.string(),

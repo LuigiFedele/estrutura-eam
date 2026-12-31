@@ -1,4 +1,3 @@
-import { EQUIPMENT_TYPES, TYPE_LABELS } from '../domain/equipment';
 import { useProjectStore } from '../store/projectStore';
 import { Field } from './Field';
 import { Sheet } from './Sheet';
@@ -12,7 +11,7 @@ export function ProjectSheet() {
 
   const confirmReset = () => {
     const isSure = window.confirm(
-      'Numerar tudo de novo? Só faça isso se os CSVs já gerados não foram importados no EAM.',
+      'Numerar tudo de novo? Os IDs do próximo CSV não vão bater com os dos CSVs já gerados.',
     );
     if (isSure) resetIds();
   };
@@ -45,53 +44,6 @@ export function ProjectSheet() {
           onChange={setDefaultCriticality}
         />
 
-        <h3>Numeração no EAM</h3>
-        <div className="field-grid">
-          <Field
-            label="Primeiro ID"
-            inputMode="numeric"
-            placeholder="Ex.: 10000"
-            hint="Os itens recebem números em sequência a partir dele."
-            value={eam.firstId}
-            onChange={(firstId) => updateEam({ firstId })}
-          />
-          <Field
-            label="ID do item acima, no EAM"
-            isCode
-            placeholder="Ex.: 1004"
-            hint="Item que já existe e vai receber esta estrutura."
-            value={eam.parentId}
-            onChange={(parentId) => updateEam({ parentId })}
-          />
-        </div>
-        {eam.parentId.trim() && (
-          <fieldset className="choices">
-            <legend>Tipo do item acima</legend>
-            {EQUIPMENT_TYPES.map((type) => (
-              <label key={type}>
-                <input
-                  type="radio"
-                  name="parent-type"
-                  checked={eam.parentType === type}
-                  onChange={() => updateEam({ parentType: type })}
-                />
-                {TYPE_LABELS[type]}
-              </label>
-            ))}
-          </fieldset>
-        )}
-        {issuedCount > 0 && (
-          <div className="callout">
-            <p>
-              {issuedCount === 1 ? '1 item já tem' : `${issuedCount} itens já têm`} ID gerado em CSV.
-              Esses números não mudam mais; só os itens novos recebem outros.
-            </p>
-            <button type="button" onClick={confirmReset}>
-              Numerar tudo de novo
-            </button>
-          </div>
-        )}
-
         {csv.format === 'perType' && (
           <>
             <h3>Dados iguais para todos os itens</h3>
@@ -116,6 +68,17 @@ export function ProjectSheet() {
               />
             </div>
           </>
+        )}
+        {issuedCount > 0 && (
+          <div className="callout">
+            <p>
+              {issuedCount === 1 ? '1 item já saiu' : `${issuedCount} itens já saíram`} em CSV. Nos
+              próximos, o ID se repete e os itens novos continuam a sequência.
+            </p>
+            <button type="button" onClick={confirmReset}>
+              Numerar de novo a partir do 1
+            </button>
+          </div>
         )}
       </form>
     </Sheet>

@@ -50,7 +50,7 @@ interface ProjectState {
   /** Esquece os IDs já gerados, para numerar tudo de novo. */
   resetIds: () => void;
 
-  /** Novo projeto com as mesmas configurações, continuando a numeração. */
+  /** Novo projeto com as mesmas configurações. */
   newProject: () => void;
   openProject: (project: Project) => void;
   /** Recebe a versão salva por outra aba, sem criar passo no desfazer. */

@@ -72,7 +72,6 @@ describe('projectStore', () => {
   });
 
   it('desfazer não troca um ID que já saiu em CSV', () => {
-    store().updateEam({ firstId: '100' });
     const first = add('A');
     const second = add('B');
     store().issueIds();
@@ -80,16 +79,15 @@ describe('projectStore', () => {
     const third = add('C');
     store().issueIds();
     const { issuedIds } = store().project;
-    expect([issuedIds[first], issuedIds[second], issuedIds[third]]).toEqual([100, 101, 102]);
+    expect([issuedIds[first], issuedIds[second], issuedIds[third]]).toEqual([1, 2, 3]);
   });
 
   it('numerar de novo recomeça a sequência e pode ser desfeito', () => {
-    store().updateEam({ firstId: '100' });
     const id = add('A');
     store().issueIds();
     store().resetIds();
     expect(store().project.issuedIds).toEqual({});
     store().undo();
-    expect(store().project.issuedIds).toEqual({ [id]: 100 });
+    expect(store().project.issuedIds).toEqual({ [id]: 1 });
   });
 });

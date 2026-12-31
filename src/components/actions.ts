@@ -70,7 +70,7 @@ export function newProject(): void {
     return;
   }
   reset();
-  openSheet({ kind: 'project' }); // nome, primeiro ID e item acima costumam mudar
+  openSheet({ kind: 'project' }); // para dar o nome
 }
 
 export async function openProjectFile(file: File): Promise<void> {

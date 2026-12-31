@@ -20,13 +20,7 @@ const project = (patch: Partial<Project> = {}): Project => {
     ...base,
     name: 'Fábrica',
     defaults: { criticality: 'a3' },
-    eam: {
-      ...base.eam,
-      firstId: '10000',
-      parentId: '1004',
-      organization: 'ORG-1',
-      startDate: '2022-10-21',
-    },
+    eam: { ...base.eam, organization: 'ORG-1', startDate: '2022-10-21' },
     ...patch,
   };
 };
@@ -40,7 +34,7 @@ describe('CSV', () => {
 });
 
 describe('formato em lista única', () => {
-  it('reproduz a planilha de exemplo', () => {
+  it('numera a partir do 1 e aponta cada item para o pai', () => {
     const nodes = [
       node('f', 'S', null, 'Fábrica de pisos 1 (Torwegge)'),
       node('a', 'S', 'f', 'Área de abastecimento de painéis'),
@@ -52,21 +46,14 @@ describe('formato em lista única', () => {
         fileName: 'Fábrica.csv',
         content: [
           'Parent ID,Parent category,ID,Description,Category,Criticidade',
-          '1004,S,10000,Fábrica de pisos 1 (Torwegge),S,A3',
-          '10000,S,10001,Área de abastecimento de painéis,S,A3',
-          '10000,S,10002,Transporte alinhador de painéis,S,A3',
-          '10000,S,10003,Serra multilâminas Paul,S,B1',
+          ',,1,Fábrica de pisos 1 (Torwegge),S,A3',
+          '1,S,2,Área de abastecimento de painéis,S,A3',
+          '1,S,3,Transporte alinhador de painéis,S,A3',
+          '1,S,4,Serra multilâminas Paul,S,B1',
           '',
         ].join('\r\n'),
       },
     ]);
-  });
-
-  it('deixa o pai em branco quando não há item acima no EAM', () => {
-    const { eam } = project();
-    const nodes = [node('f', 'S', null, 'Fábrica', { criticality: 'B1' })];
-    const [table] = buildTables(project({ nodes, eam: { ...eam, parentId: ' ' } }));
-    expect(table!.rows).toEqual([['', '', '10000', 'Fábrica', 'S', 'B1']]);
   });
 
   it('marca UTF-8 só quando pedido e não gera arquivo sem itens', () => {
@@ -97,8 +84,8 @@ describe('formato separado por tipo', () => {
     ]);
     expect(files[2]!.content.split('\r\n')).toEqual([
       'Código de ativo,Parent category,Ativo,Descrição,Tipo,Código secundário,Organização do ativo,Data de início de operação,Departamento,Organização,Status,Estado,Organização secundária,Nível crítico',
-      '10000,S,10002,Válvula,A,10002,ORG-1,21/10/2022,*,ORG-1,I,GOOD,ORG-1,A3',
-      '10001,P,10003,Acoplamento,A,10003,ORG-1,21/10/2022,*,ORG-1,I,GOOD,ORG-1,A3',
+      '1,S,3,Válvula,A,3,ORG-1,21/10/2022,*,ORG-1,I,GOOD,ORG-1,A3',
+      '2,P,4,Acoplamento,A,4,ORG-1,21/10/2022,*,ORG-1,I,GOOD,ORG-1,A3',
       '',
     ]);
   });
@@ -113,7 +100,7 @@ describe('arquivo de projeto', () => {
   const nodes = [node('s', 'S', null, 'Silo', { criticality: 'A1' }), node('a', 'A', 's', 'Sensor')];
 
   it('salva e reabre sem perdas', () => {
-    const saved = project({ nodes, issuedIds: { s: 10000 } });
+    const saved = project({ nodes, issuedIds: { s: 1 } });
     expect(parseProject(JSON.stringify(saved))).toEqual(saved);
   });
 
@@ -127,7 +114,7 @@ describe('arquivo de projeto', () => {
         code: 'X',
         attributes: { ...other.attributes, class: 'TRANSP', category: 'TRANSP_R' },
       })),
-      eam: { ...createProject().eam, status: 'I', condition: 'GOOD' },
+      eam: { ...createProject().eam, firstId: '10000', parentId: '1004', parentType: 'S', status: 'I', condition: 'GOOD' },
       layout: { delimiter: ';' },
     };
     expect(parseProject(JSON.stringify(old))).toEqual({ ...createProject(), name: 'Antigo', nodes });

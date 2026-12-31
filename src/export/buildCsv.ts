@@ -65,17 +65,16 @@ interface ExportedItem {
 }
 
 /** Itens na ordem dos IDs, em que o pai sempre vem antes dos filhos. */
-function listItems({ nodes, defaults, eam, issuedIds }: Project): ExportedItem[] {
-  const ids = assignIds({ nodes, eam, issuedIds });
+function listItems({ nodes, defaults, issuedIds }: Project): ExportedItem[] {
+  const ids = assignIds({ nodes, issuedIds });
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const eamParentId = eam.parentId.trim();
   return listInIdOrder(nodes).map((node) => {
     const parent = node.parentId === null ? undefined : byId.get(node.parentId);
     return {
       node,
       id: String(ids[node.id]),
-      parentId: parent ? String(ids[parent.id]) : eamParentId,
-      parentType: parent?.type ?? (eamParentId ? eam.parentType : ''),
+      parentId: parent ? String(ids[parent.id]) : '',
+      parentType: parent?.type ?? '',
       criticality: normalizeCode(node.attributes.criticality) || normalizeCode(defaults.criticality),
     };
   });
