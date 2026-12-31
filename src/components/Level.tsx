@@ -4,12 +4,13 @@ import type { EquipmentNode, EquipmentType } from '../domain/equipment';
 import { findNode, indexChildren } from '../domain/tree';
 import { describeNode } from '../domain/validation';
 import { useProjectStore } from '../store/projectStore';
-import { Composer } from './Composer';
+import { COMPOSER_INPUT_ID, Composer, focusComposer } from './Composer';
 import { Icon } from './Icon';
 import { MoveBar } from './MoveBar';
 import { NoticeBar } from './NoticeBar';
 import { goTo, goUp } from './navigation';
-import { openSheet, useUi } from './ui';
+import { openSheet, setRenaming, useUi } from './ui';
+import { useLongPress } from './useLongPress';
 
 /** Tela principal: o item aberto, a lista do que está abaixo dele e a barra de criação. */
 export function Level({ nodesWithError }: { nodesWithError: ReadonlySet<string> }) {
@@ -17,6 +18,7 @@ export function Level({ nodesWithError }: { nodesWithError: ReadonlySet<string> 
   const currentId = useProjectStore((state) => state.currentId);
   const highlightedId = useProjectStore((state) => state.highlightedId);
   const movingId = useUi((state) => state.movingId);
+  const renamingId = useUi((state) => state.renaming?.id);
   const list = useRef<HTMLDivElement>(null);
 
   const index = useMemo(() => indexChildren(nodes), [nodes]);
@@ -31,6 +33,24 @@ export function Level({ nodesWithError }: { nodesWithError: ReadonlySet<string> 
       ?.scrollIntoView({ block: 'nearest' });
   }, [highlightedId]);
 
+  // O teclado encolhe a lista; o item em edição precisa continuar visível.
+  useEffect(() => {
+    if (renamingId === undefined || !list.current) return;
+    const { current: element } = list;
+    const observer = new ResizeObserver(() =>
+      element.querySelector(`[data-item="${renamingId}"]`)?.scrollIntoView({ block: 'nearest' }),
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [renamingId]);
+
+  const pressable = useLongPress<EquipmentNode>({
+    isEnabled: !moving,
+    onTap: (node) => goTo(node.id),
+    onHold: startRenaming,
+    onRelease: focusComposer,
+  });
+
   return (
     <main className="level">
       {current && <LevelHeader node={current} nodes={nodes} childCount={children.length} />}
@@ -44,9 +64,9 @@ export function Level({ nodesWithError }: { nodesWithError: ReadonlySet<string> 
               <li
                 key={node.id}
                 data-item={node.id}
-                className={`item${node.id === highlightedId ? ' highlighted' : ''}${node.id === movingId ? ' moving' : ''}`}
+                className={`item${node.id === highlightedId ? ' highlighted' : ''}${node.id === movingId ? ' moving' : ''}${node.id === renamingId ? ' renaming' : ''}`}
               >
-                <button type="button" className="item-main" onClick={() => goTo(node.id)}>
+                <button type="button" className="item-main" {...pressable(node)}>
                   <TypeBadge type={node.type} />
                   <ItemText node={node} childCount={index.get(node.id)?.length ?? 0} />
                   {nodesWithError.has(node.id) && (
@@ -77,6 +97,19 @@ export function Level({ nodesWithError }: { nodesWithError: ReadonlySet<string> 
       )}
     </main>
   );
+}
+
+/** Leva o nome do item para a barra de baixo. */
+function startRenaming({ id, description }: EquipmentNode): void {
+  const { renaming } = useUi.getState();
+  setRenaming({
+    id,
+    original: description,
+    isBlank: false,
+    keepsKeyboard: renaming?.keepsKeyboard ?? document.activeElement?.id === COMPOSER_INPUT_ID,
+  });
+  // O dedo cobre o item, então a vibração avisa que já pode soltar (só no Android).
+  if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(10);
 }
 
 export function TypeBadge({ type }: { type: EquipmentType }) {
