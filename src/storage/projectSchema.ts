@@ -15,7 +15,6 @@ const projectSchema = z.object({
     z.object({
       id: z.string().min(1),
       type: z.enum(EQUIPMENT_TYPES),
-      code: z.string(),
       description: z.string(),
       parentId: z.string().nullable(),
       attributes: attributesSchema,

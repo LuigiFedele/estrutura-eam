@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { DragEvent, KeyboardEvent, MouseEvent } from 'react';
-import { TYPE_LABELS, normalizeCode } from '../domain/equipment';
+import { TYPE_LABELS } from '../domain/equipment';
 import type { EquipmentNode } from '../domain/equipment';
 import { canMove, flattenTree, indexChildren, searchTree } from '../domain/tree';
 import { useProjectStore } from '../store/projectStore';
@@ -27,7 +27,7 @@ interface RowProps {
 
 const Row = memo(function Row(props: RowProps) {
   const { node, depth, expanded, selected, dimmed, dropTarget, hasError } = props;
-  const code = normalizeCode(node.code);
+  const description = node.description.trim();
   return (
     <div
       id={`row-${node.id}`}
@@ -46,8 +46,9 @@ const Row = memo(function Row(props: RowProps) {
       <span className={`badge type-${node.type}`} title={TYPE_LABELS[node.type]}>
         {node.type}
       </span>
-      <span className={code ? 'row-code' : 'row-code missing'}>{code || 'sem código'}</span>
-      <span className="row-description">{node.description}</span>
+      <span className={description ? 'row-text' : 'row-text missing'}>
+        {description || 'Sem descrição'}
+      </span>
       {hasError && (
         <span className="row-error" role="img" aria-label="Com erro" title="Há erros neste item">
           !
@@ -161,8 +162,8 @@ export function Tree({ nodesWithError }: { nodesWithError: ReadonlySet<string> }
       <input
         type="search"
         data-autofocus
-        placeholder="Buscar código ou descrição"
-        aria-label="Buscar código ou descrição"
+        placeholder="Buscar"
+        aria-label="Buscar por descrição"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />

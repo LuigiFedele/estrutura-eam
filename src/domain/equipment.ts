@@ -63,15 +63,9 @@ export const ATTRIBUTES: Record<AttributeKey, AttributeDefinition> = {
 export interface EquipmentNode {
   id: string;
   type: EquipmentType;
-  code: string;
   description: string;
   parentId: string | null;
   attributes: Attributes;
-}
-
-/** O EAM trabalha com códigos em maiúsculas; o texto digitado fica intacto no estado. */
-export function normalizeCode(code: string): string {
-  return code.trim().toUpperCase();
 }
 
 /** Valor efetivo de um atributo: o do próprio item ou, se vazio, o padrão do projeto. */

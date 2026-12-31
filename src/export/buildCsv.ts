@@ -1,4 +1,5 @@
-import { normalizeCode, resolveAttribute } from '../domain/equipment';
+import { generateCodes } from '../domain/codes';
+import { resolveAttribute } from '../domain/equipment';
 import type { EquipmentNode } from '../domain/equipment';
 import type { Project } from '../domain/project';
 import { flattenTree, indexChildren } from '../domain/tree';
@@ -17,9 +18,9 @@ function columnValue(
   node: EquipmentNode,
   parent: EquipmentNode | undefined,
   project: Project,
+  codes: ReadonlyMap<string, string>,
 ): string {
-  const parentCodeIf = (type: EquipmentNode['type']) =>
-    parent?.type === type ? normalizeCode(parent.code) : '';
+  const parentCode = parent ? codes.get(parent.id)! : '';
 
   switch (source) {
     case 'empty':
@@ -27,23 +28,23 @@ function columnValue(
     case 'constant':
       return constant;
     case 'code':
-      return normalizeCode(node.code);
+      return codes.get(node.id)!;
     case 'description':
       return node.description.trim();
     case 'type':
       return node.type;
     case 'parentCode':
-      return parent ? normalizeCode(parent.code) : '';
+      return parentCode;
     case 'parentType':
       return parent?.type ?? '';
     case 'parentOrganization':
       return parent ? resolveAttribute(parent, 'organization', project.defaults) : '';
     case 'parentSystem':
-      return parentCodeIf('S');
+      return parent?.type === 'S' ? parentCode : '';
     case 'parentPosition':
-      return parentCodeIf('P');
+      return parent?.type === 'P' ? parentCode : '';
     case 'parentAsset':
-      return parentCodeIf('A');
+      return parent?.type === 'A' ? parentCode : '';
     case 'commissionDate':
       return formatDate(resolveAttribute(node, source, project.defaults), project.layout.dateFormat);
     default:
@@ -54,11 +55,12 @@ function columnValue(
 /** Linhas de dados de um arquivo, com cada pai antes dos seus filhos. */
 export function buildDataRows(project: Project, file: ExportFile): string[][] {
   const byId = new Map(project.nodes.map((node) => [node.id, node]));
+  const codes = generateCodes(project);
   return flattenTree(indexChildren(project.nodes))
     .filter(({ node }) => file.types.includes(node.type))
     .map(({ node }) => {
       const parent = node.parentId === null ? undefined : byId.get(node.parentId);
-      return file.columns.map((column) => columnValue(column, node, parent, project));
+      return file.columns.map((column) => columnValue(column, node, parent, project, codes));
     });
 }
 

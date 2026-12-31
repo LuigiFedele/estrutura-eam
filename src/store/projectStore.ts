@@ -1,11 +1,11 @@
 import { create } from 'zustand';
 import type { AttributeKey, Attributes, EquipmentNode, EquipmentType } from '../domain/equipment';
-import { duplicateSubtree } from '../domain/codes';
 import { createId, createProject } from '../domain/project';
 import type { Project } from '../domain/project';
 import {
   allowedTypesFor,
   canBeChildOf,
+  duplicateSubtree,
   findNode,
   moveAmongSiblings,
   moveNode,
@@ -31,13 +31,9 @@ interface ProjectState {
   setCurrent: (id: string | null) => void;
   setCollapsed: (id: string, collapsed: boolean) => void;
 
-  addNode: (
-    type: EquipmentType,
-    parentId: string | null,
-    values: Pick<EquipmentNode, 'code' | 'description'>,
-  ) => void;
+  addNode: (type: EquipmentType, parentId: string | null, description: string) => void;
   duplicateNode: (id: string) => void;
-  updateNode: (id: string, patch: Partial<Pick<EquipmentNode, 'code' | 'description'>>) => void;
+  setNodeDescription: (id: string, description: string) => void;
   setNodeType: (id: string, type: EquipmentType) => void;
   setNodeAttribute: (id: string, key: AttributeKey, value: string) => void;
   removeNode: (id: string) => void;
@@ -129,11 +125,11 @@ export const useProjectStore = create<ProjectState>()((set) => {
         return { collapsed };
       }),
 
-    addNode: (type, parentId, { code, description }) =>
+    addNode: (type, parentId, description) =>
       change((state) => {
         const { nodes } = state.project;
         if (!canBeChildOf(type, findNode(nodes, parentId)?.type)) return null;
-        const node = { id: createId(), type, code, description, parentId, attributes: {} };
+        const node = { id: createId(), type, description, parentId, attributes: {} };
         return { project: { nodes: [...nodes, node] }, highlightedId: node.id };
       }),
 
@@ -143,7 +139,8 @@ export const useProjectStore = create<ProjectState>()((set) => {
         return result && { project: { nodes: result.nodes }, highlightedId: result.copyId };
       }),
 
-    updateNode: (id, patch) => changeNode(id, () => patch, `${id}:${Object.keys(patch).join()}`),
+    setNodeDescription: (id, description) =>
+      changeNode(id, () => ({ description }), `${id}:description`),
 
     setNodeType: (id, type) =>
       change(({ project: { nodes } }) => {

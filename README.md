@@ -24,11 +24,9 @@ funcionam com o site publicado em https.
 
 ## Como usar
 
-- **Criar:** escolha o tipo na barra de baixo, digite a descrição e dê Enter. O código segue a
-  sequência que você vem usando (`POS-01` → `POS-02`) e pode ser alterado.
+- **Criar:** escolha o tipo na barra de baixo, digite a descrição e dê Enter.
 - **Entrar:** toque no item para ver e criar o que fica abaixo dele. O voltar do aparelho volta.
-- **⋮** abre os outros campos e as ações **Duplicar** (leva tudo que está abaixo, com códigos
-  novos), **Mover** (navegue até o destino e confirme) e **Remover**.
+- **⋮** abre os outros campos e as ações **Duplicar** (leva tudo que está abaixo), **Mover** (navegue até o destino e confirme) e **Remover**.
 - **Valores padrão:** toque no nome do projeto para preencher organização, departamento etc.
   uma vez só.
 
@@ -55,8 +53,9 @@ que **não** foi validado no EAM.
 
 - Sistema fica abaixo de Sistema; Posição, de Sistema ou Posição; Ativo, de qualquer tipo.
   Todos podem ficar na raiz. (`ALLOWED_PARENTS` em `src/domain/equipment.ts`)
-- O código é exportado em maiúsculas e não pode se repetir na mesma organização.
-- Código e descrição são obrigatórios. No CSV, o pai sempre vem antes dos filhos.
+- A descrição é obrigatória. No CSV, o pai sempre vem antes dos filhos.
+- O código não é digitado: `src/domain/codes.ts` gera todos na hora do CSV. A regra atual
+  (`S-0001`, `P-0001`, `A-0001`, na ordem da hierarquia) é **provisória**.
 
 ## Organização do código
 

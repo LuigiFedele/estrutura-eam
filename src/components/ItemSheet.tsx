@@ -17,7 +17,7 @@ import { closeSheet, startMoving } from './ui';
 
 export function ItemSheet({ node, issues }: { node: EquipmentNode; issues: Issue[] }) {
   const nodes = useProjectStore((state) => state.project.nodes);
-  const { updateNode, setNodeType, endEditing } = useProjectStore.getState();
+  const { setNodeDescription, setNodeType, endEditing } = useProjectStore.getState();
   const allowedTypes = allowedTypesFor(nodes, node.id);
   const keys = ATTRIBUTE_KEYS.filter((key) => ATTRIBUTES[key].types.includes(node.type));
 
@@ -65,18 +65,9 @@ export function ItemSheet({ node, issues }: { node: EquipmentNode; issues: Issue
         }}
       >
         <Field
-          label="Código"
-          className="uppercase"
-          autoCapitalize="characters"
-          autoCorrect="off"
-          spellCheck={false}
-          value={node.code}
-          onChange={(code) => updateNode(node.id, { code })}
-        />
-        <Field
           label="Descrição"
           value={node.description}
-          onChange={(description) => updateNode(node.id, { description })}
+          onChange={(description) => setNodeDescription(node.id, description)}
         />
         {allowedTypes.length > 1 && (
           <fieldset className="choices">

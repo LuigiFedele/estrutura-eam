@@ -17,10 +17,9 @@ import { useProjectStore } from './store/projectStore';
 
 export function App() {
   const nodes = useProjectStore((state) => state.project.nodes);
-  const defaults = useProjectStore((state) => state.project.defaults);
   const saveStatus = useSaveStatus((state) => state.status);
 
-  const issues = useMemo(() => validateProject({ nodes, defaults }), [nodes, defaults]);
+  const issues = useMemo(() => validateProject({ nodes }), [nodes]);
   const nodesWithError = useMemo(
     () => new Set(issues.filter((issue) => issue.severity === 'error').map((issue) => issue.nodeId)),
     [issues],

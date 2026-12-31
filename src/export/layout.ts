@@ -32,7 +32,7 @@ export type ColumnSource = (typeof COLUMN_SOURCES)[number];
 export const SOURCE_LABELS: Record<ColumnSource, string> = {
   empty: '(deixar vazia)',
   constant: 'Valor fixo…',
-  code: 'Código',
+  code: 'Código (gerado)',
   description: 'Descrição',
   type: 'Tipo (S/P/A)',
   ...(Object.fromEntries(ATTRIBUTE_KEYS.map((key) => [key, ATTRIBUTES[key].label])) as Record<
@@ -101,7 +101,7 @@ function createProvisionalFile(id: string, name: string, types: EquipmentType[])
     name,
     types,
     fromTemplate: false,
-    templateRows: [sources.map((source) => SOURCE_LABELS[source])],
+    templateRows: [sources.map((source) => (source === 'code' ? 'Código' : SOURCE_LABELS[source]))],
     headerRowCount: 1,
     columns: sources.map((source) => ({ source, constant: '' })),
   };

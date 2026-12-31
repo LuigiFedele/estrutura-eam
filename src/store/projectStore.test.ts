@@ -4,7 +4,7 @@ import { createProject } from '../domain/project';
 import { useProjectStore } from './projectStore';
 
 const store = () => useProjectStore.getState();
-const codes = () => store().project.nodes.map((node) => node.code);
+const items = () => store().project.nodes.map((node) => node.description);
 
 describe('projectStore', () => {
   beforeEach(() => {
@@ -12,8 +12,8 @@ describe('projectStore', () => {
     store().setCurrent(null);
   });
 
-  const add = (code: string, type: EquipmentType = 'S', parentId: string | null = null) => {
-    store().addNode(type, parentId, { code, description: code });
+  const add = (description: string, type: EquipmentType = 'S', parentId: string | null = null) => {
+    store().addNode(type, parentId, description);
     return store().project.nodes.at(-1)!.id;
   };
 
@@ -25,21 +25,21 @@ describe('projectStore', () => {
 
   it('junta a digitação de um campo em um único passo do desfazer', () => {
     const id = add('A');
-    store().updateNode(id, { code: 'AB' });
-    store().updateNode(id, { code: 'ABC' });
+    store().setNodeDescription(id, 'AB');
+    store().setNodeDescription(id, 'ABC');
     store().undo();
-    expect(codes()).toEqual(['A']);
+    expect(items()).toEqual(['A']);
     store().redo();
-    expect(codes()).toEqual(['ABC']);
+    expect(items()).toEqual(['ABC']);
   });
 
   it('separa os passos depois que a edição do campo termina', () => {
     const id = add('A');
-    store().updateNode(id, { code: 'B' });
+    store().setNodeDescription(id, 'B');
     store().endEditing();
-    store().updateNode(id, { code: 'C' });
+    store().setNodeDescription(id, 'C');
     store().undo();
-    expect(codes()).toEqual(['B']);
+    expect(items()).toEqual(['B']);
   });
 
   it('ao remover o item aberto, sobe para o pai; desfazer traz tudo de volta', () => {
@@ -48,10 +48,10 @@ describe('projectStore', () => {
     add('C', 'A', position);
     store().setCurrent(position);
     store().removeNode(position);
-    expect(codes()).toEqual(['A']);
+    expect(items()).toEqual(['A']);
     expect(store().currentId).toBe(system);
     store().undo();
-    expect(codes()).toEqual(['A', 'B', 'C']);
+    expect(items()).toEqual(['A', 'B', 'C']);
   });
 
   it('ao remover outro item, continua no mesmo lugar', () => {
@@ -65,9 +65,9 @@ describe('projectStore', () => {
   it('não registra nada quando a ação é inválida', () => {
     const asset = add('A', 'A');
     const { past } = store();
-    store().addNode('S', asset, { code: 'B', description: 'B' });
+    store().addNode('S', asset, 'B');
     store().moveNodeTo(asset, asset);
-    expect(codes()).toEqual(['A']);
+    expect(items()).toEqual(['A']);
     expect(store().past).toBe(past);
   });
 

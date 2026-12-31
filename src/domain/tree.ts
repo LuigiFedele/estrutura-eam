@@ -1,4 +1,4 @@
-import { ALLOWED_PARENTS, EQUIPMENT_TYPES, normalizeCode } from './equipment';
+import { ALLOWED_PARENTS, EQUIPMENT_TYPES } from './equipment';
 import type { EquipmentNode, EquipmentType } from './equipment';
 
 /*
@@ -101,6 +101,32 @@ export function moveAmongSiblings(
   return result;
 }
 
+/**
+ * Copia o item e tudo abaixo dele, ao lado do original. Número de série fica em branco
+ * porque é próprio de cada equipamento.
+ */
+export function duplicateSubtree(
+  nodes: Nodes,
+  id: string,
+  createId: () => string,
+): { nodes: EquipmentNode[]; copyId: string } | null {
+  const original = findNode(nodes, id);
+  if (!original) return null;
+  const newIds = new Map([...subtreeIds(nodes, id)].map((oldId) => [oldId, createId()]));
+  const copies = nodes
+    .filter((node) => newIds.has(node.id))
+    .map((node) => {
+      const attributes = { ...node.attributes };
+      delete attributes.serialNumber;
+      const parentId = node.id === id ? node.parentId : newIds.get(node.parentId!)!;
+      return { ...node, id: newIds.get(node.id)!, parentId, attributes };
+    });
+  return {
+    nodes: nodes.toSpliced(nodes.indexOf(original) + 1, 0, ...copies),
+    copyId: newIds.get(id)!,
+  };
+}
+
 /** Tipos que o nó pode assumir sem quebrar a relação com o pai e com os filhos. */
 export function allowedTypesFor(nodes: Nodes, id: string): EquipmentType[] {
   const node = findNode(nodes, id);
@@ -132,7 +158,7 @@ export function searchTree(
   const matches = new Set<string>();
   const visible = new Set<string>();
   for (const node of nodes) {
-    if (!normalizeText(`${normalizeCode(node.code)} ${node.description}`).includes(term)) continue;
+    if (!normalizeText(node.description).includes(term)) continue;
     matches.add(node.id);
     let current: EquipmentNode | undefined = node;
     while (current && !visible.has(current.id)) {

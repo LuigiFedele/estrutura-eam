@@ -40,6 +40,9 @@ export function CsvSheet({ issues }: { issues: Issue[] }) {
           {hasErrors ? 'Toque em cada pendência para corrigir:' : 'Tudo pronto para gerar.'}
         </p>
       )}
+      <p className="hint">
+        Os códigos são gerados automaticamente. A regra atual (S-0001, P-0001, A-0001) é provisória.
+      </p>
       {issues.length > 0 && <IssueList issues={issues} />}
       {isProvisional && (
         <div className="callout">

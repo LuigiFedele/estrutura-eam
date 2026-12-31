@@ -3,6 +3,7 @@ import type { EquipmentNode, EquipmentType } from './equipment';
 import {
   allowedTypesFor,
   canMove,
+  duplicateSubtree,
   flattenTree,
   indexChildren,
   moveAmongSiblings,
@@ -15,7 +16,6 @@ import { validateProject } from './validation';
 const node = (id: string, type: EquipmentType, parentId: string | null = null): EquipmentNode => ({
   id,
   type,
-  code: id,
   description: `Descrição ${id}`,
   parentId,
   attributes: {},
@@ -67,33 +67,40 @@ describe('árvore', () => {
     expect([...found.visible].sort()).toEqual(['a1', 'p1', 's1']);
     expect(searchTree(nodes, '  ')).toBeNull();
   });
+
+  it('duplica tudo que está abaixo, sem o número de série', () => {
+    const attributes = { model: 'X', serialNumber: '123' };
+    const original = nodes.map((other) => (other.id === 'a1' ? { ...other, attributes } : other));
+    let count = 0;
+    const result = duplicateSubtree(original, 'p1', () => `novo${++count}`)!;
+    expect(result.nodes).toHaveLength(7);
+    expect(result.nodes.filter((other) => !other.id.startsWith('novo'))).toEqual(original);
+    const copy = result.nodes.find((other) => other.id === result.copyId)!;
+    expect(copy).toMatchObject({ type: 'P', parentId: 's1', description: 'Descrição p1' });
+    const child = result.nodes.find((other) => other.parentId === result.copyId)!;
+    expect(child).toMatchObject({ description: 'Descrição a1', attributes: { model: 'X' } });
+    expect(child.attributes).not.toHaveProperty('serialNumber');
+    expect(order(result.nodes).indexOf(`-${copy.id}`)).toBe(3); // logo depois do original
+  });
 });
 
 describe('validação', () => {
-  const messages = (list: EquipmentNode[], defaults = {}) =>
-    validateProject({ nodes: list, defaults }).map((issue) => `${issue.nodeId}: ${issue.message}`);
+  const messages = (list: EquipmentNode[]) =>
+    validateProject({ nodes: list }).map((issue) => `${issue.nodeId}: ${issue.message}`);
 
-  it('aceita uma estrutura correta', () => {
-    expect(messages(nodes)).toEqual([]);
+  it('aceita uma estrutura correta, mesmo com descrições repetidas', () => {
+    expect(messages(nodes.map((other) => ({ ...other, description: 'Bomba' })))).toEqual([]);
   });
 
-  it('acusa código repetido ignorando maiúsculas e espaços', () => {
-    expect(messages([node('x', 'S'), { ...node('y', 'P'), code: ' X ' }])).toEqual([
-      'x: Código X repetido',
-      'y: Código X repetido',
-    ]);
+  it('exige descrição e avisa quando é longa demais', () => {
+    expect(messages([{ ...node('x', 'S'), description: ' ' }])).toEqual(['x: Descrição não preenchida']);
+    const [issue] = validateProject({ nodes: [{ ...node('x', 'S'), description: 'a'.repeat(81) }] });
+    expect(issue?.severity).toBe('warning');
   });
 
-  it('permite o mesmo código em organizações diferentes', () => {
-    const other = { ...node('y', 'S'), code: 'x', attributes: { organization: 'B' } };
-    expect(messages([node('x', 'S'), other], { organization: 'A' })).toEqual([]);
-    expect(messages([node('x', 'S'), other], { organization: 'B' })).toHaveLength(2);
-  });
-
-  it('exige código e descrição', () => {
-    expect(messages([{ ...node('x', 'S'), code: ' ', description: '' }])).toEqual([
-      'x: Código não preenchido',
-      'x: Descrição não preenchida',
+  it('acusa hierarquia inválida', () => {
+    expect(messages([node('a', 'A'), node('s', 'S', 'a')])).toEqual([
+      's: Sistema não pode ficar abaixo de Ativo',
     ]);
   });
 });

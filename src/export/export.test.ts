@@ -12,7 +12,7 @@ const node = (
   type: EquipmentType,
   parentId: string | null,
   extra: Partial<EquipmentNode> = {},
-): EquipmentNode => ({ id, type, code: id, description: `Item ${id}`, parentId, attributes: {}, ...extra });
+): EquipmentNode => ({ id, type, description: `Item ${id}`, parentId, attributes: {}, ...extra });
 
 const project = (patch: Partial<Project> = {}): Project => ({
   ...createProject(),
@@ -47,8 +47,8 @@ describe('exportação', () => {
     expect(files).toHaveLength(1);
     const [header, ...rows] = parseCsv(files[0]!.content, ',');
     const column = (label: string) => rows.map((row) => row[header!.indexOf(label)]);
-    expect(column('Código')).toEqual(['SIS-1', 'POS-1', 'AT-1']);
-    expect(column('Código do pai')).toEqual(['', 'SIS-1', 'POS-1']);
+    expect(column('Código')).toEqual(['S-0001', 'P-0001', 'A-0001']);
+    expect(column('Código do pai')).toEqual(['', 'S-0001', 'P-0001']);
     expect(column('Tipo do pai (S/P/A)')).toEqual(['', 'S', 'P']);
     expect(column('Organização')).toEqual(['ORG1', 'ORG1', 'ORG2']);
     expect(column('Data de comissionamento')).toEqual(['01/02/2026', '01/02/2026', '01/02/2026']);
@@ -80,7 +80,7 @@ describe('exportação', () => {
       files: [{ ...createFilePerType()[2]!, ...file }],
     };
     expect(buildCsvFiles({ ...base, layout })[0]!.content).toBe(
-      'OSOBJA;;;;\r\nAsset;Description;Position;Status;Desconhecida\r\nAT-1;Item at-1;POS-1;I;\r\n',
+      'OSOBJA;;;;\r\nAsset;Description;Position;Status;Desconhecida\r\nA-0001;Item at-1;P-0001;I;\r\n',
     );
   });
 
@@ -111,6 +111,11 @@ describe('exportação', () => {
 describe('arquivo de projeto', () => {
   it('salva e reabre sem perdas', () => {
     expect(parseProject(JSON.stringify(project()))).toEqual(project());
+  });
+
+  it('abre projetos salvos quando o código ainda era digitado', () => {
+    const old = { ...project(), nodes: project().nodes.map((other) => ({ ...other, code: 'X' })) };
+    expect(parseProject(JSON.stringify(old))).toEqual(project());
   });
 
   it('recusa conteúdo inválido, pai inexistente e ciclos', () => {
