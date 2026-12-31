@@ -1,6 +1,6 @@
 # Estrutura EAM
 
-**Acesse: [estrutura-eam.netlify.app](https://estrutura-eam.netlify.app/)**
+**Acesse: [estrutura-eam.luigiffedele.workers.dev](https://estrutura-eam.luigiffedele.workers.dev/)**
 
 Cadastro rápido da estrutura de uma planta industrial, direto do celular ou do tablet. A pessoa
 monta a hierarquia de **sistemas, posições e ativos** em campo e baixa um CSV padronizado para
@@ -133,8 +133,14 @@ Para salvar na nuvem no futuro, o ponto de troca é `src/storage/autosave.ts`.
 
 ### Publicação
 
-O site é estático e fica no Netlify, com a configuração no `netlify.toml`. Com o repositório
-conectado, cada push na branch publicada atualiza o site.
+O site é estático e fica na Cloudflare (Workers), com a configuração no `wrangler.jsonc` e os
+cabeçalhos em `public/_headers`. Com o repositório conectado, cada push na `main` atualiza o site.
+
+| Campo na Cloudflare | Valor                 |
+| ------------------- | --------------------- |
+| Nome do projeto     | `estrutura-eam`       |
+| Build command       | `npm run build`       |
+| Deploy command      | `npx wrangler deploy` |
 
 ## Autor
 
