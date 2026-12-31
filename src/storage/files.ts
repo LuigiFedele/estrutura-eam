@@ -9,6 +9,32 @@ export function downloadFile(fileName: string, content: string, mimeType: string
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+interface TextFile {
+  fileName: string;
+  content: string;
+}
+
+const toCsvFile = ({ fileName, content }: TextFile) =>
+  new File([content], fileName, { type: 'text/csv' });
+
+/** O compartilhamento de arquivos só existe em https, e principalmente em celular e tablet. */
+export function canShareFiles(): boolean {
+  return (
+    typeof navigator.canShare === 'function' &&
+    navigator.canShare({ files: [toCsvFile({ fileName: 'teste.csv', content: 'teste' })] })
+  );
+}
+
+/** Abre o menu de compartilhar do aparelho (e-mail, WhatsApp, Drive…). */
+export async function shareFiles(files: TextFile[]): Promise<void> {
+  try {
+    await navigator.share({ files: files.map(toCsvFile) });
+  } catch (error) {
+    // Fechar o menu sem escolher nada não é um erro.
+    if (!(error instanceof DOMException && error.name === 'AbortError')) throw error;
+  }
+}
+
 export function safeFileName(name: string): string {
   return name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'projeto';
 }

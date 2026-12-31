@@ -16,6 +16,7 @@ export function Field({ label, hint, id, onChange, ...input }: FieldProps) {
       <label htmlFor={inputId}>{label}</label>
       <input
         autoComplete="off"
+        enterKeyHint="done"
         {...input}
         id={inputId}
         aria-describedby={hint ? `${inputId}-hint` : undefined}

@@ -1,90 +1,88 @@
-import type { EquipmentType } from '../domain/equipment';
-import { subtreeIds } from '../domain/tree';
-import { describeNode, validateProject } from '../domain/validation';
+import { findNode, subtreeIds } from '../domain/tree';
+import { describeNode } from '../domain/validation';
 import { buildCsvFiles } from '../export/buildCsv';
-import { downloadFile, readTextFile, safeFileName, saveProjectFile } from '../storage/files';
+import { downloadFile, readTextFile, safeFileName, saveProjectFile, shareFiles } from '../storage/files';
 import { parseProject } from '../storage/projectSchema';
 import { useProjectStore } from '../store/projectStore';
 import { notify } from './notice';
+import { closeSheet } from './ui';
 
-/* Ações usadas em mais de um lugar da tela (botões e atalhos). */
-
-export const CODE_FIELD_ID = 'field-code';
-
-export function focusCodeField(): void {
-  // Espera o React desenhar o formulário do item recém-selecionado.
-  requestAnimationFrame(() => document.getElementById(CODE_FIELD_ID)?.focus());
+/** Descreve o item e quantos vão junto com ele: "POS-01 e 3 itens abaixo". */
+function describeSubtree(id: string): string {
+  const { nodes } = useProjectStore.getState().project;
+  const node = findNode(nodes, id);
+  if (!node) return '';
+  const below = subtreeIds(nodes, id).size - 1;
+  if (below === 0) return describeNode(node);
+  return `${describeNode(node)} e ${below} ${below === 1 ? 'item' : 'itens'} abaixo`;
 }
 
-export function addNode(type: EquipmentType, parentId: string | null): void {
-  useProjectStore.getState().addNode(type, parentId);
-  focusCodeField();
-}
-
-export function addSibling(id: string): void {
-  useProjectStore.getState().addSibling(id);
-  focusCodeField();
-}
+const notifyUndoable = (text: string) =>
+  notify({ text, undoableWhile: useProjectStore.getState().project });
 
 export function removeNode(id: string): void {
-  const { project, removeNode: remove } = useProjectStore.getState();
-  const node = project.nodes.find((other) => other.id === id);
-  if (!node) return;
-  const descendants = subtreeIds(project.nodes, id).size - 1;
-  remove(id);
-  const suffix =
-    descendants === 0 ? '' : descendants === 1 ? ' e 1 item abaixo' : ` e ${descendants} itens abaixo`;
-  notify({
-    text: `Removido: ${describeNode(node)}${suffix}.`,
-    undoableWhile: useProjectStore.getState().project,
-  });
+  const text = `Removido: ${describeSubtree(id)}.`;
+  useProjectStore.getState().removeNode(id);
+  closeSheet();
+  notifyUndoable(text);
 }
 
-/** Baixa os CSVs. Devolve `false` se há erros a corrigir antes. */
-export function downloadCsv(): boolean {
-  const { project } = useProjectStore.getState();
-  if (project.nodes.length === 0) {
-    notify({ text: 'Cadastre ao menos um equipamento antes de baixar o CSV.' });
-    return true;
-  }
-  if (validateProject(project).some((issue) => issue.severity === 'error')) return false;
+export function duplicateNode(id: string): void {
+  useProjectStore.getState().duplicateNode(id);
+  closeSheet();
+  const copyId = useProjectStore.getState().highlightedId;
+  if (copyId !== null) notifyUndoable(`Criado: ${describeSubtree(copyId)}.`);
+}
 
-  const files = buildCsvFiles(project);
+const csvFiles = () =>
+  buildCsvFiles(useProjectStore.getState().project).map(({ fileName, content }) => ({
+    fileName: safeFileName(fileName),
+    content,
+  }));
+
+export function downloadCsv(): void {
+  const files = csvFiles();
   for (const { fileName, content } of files) {
-    downloadFile(safeFileName(fileName), content, 'text/csv;charset=utf-8');
+    downloadFile(fileName, content, 'text/csv;charset=utf-8');
   }
-  const summary = files.length === 1 ? 'CSV baixado' : `${files.length} arquivos CSV baixados`;
-  const isProvisional = project.layout.files.some(
-    (file) => !file.fromTemplate && project.nodes.some((node) => file.types.includes(node.type)),
-  );
-  notify({
-    text: isProvisional
-      ? `${summary} com o layout provisório. Carregue o modelo do seu EAM em "Layout do CSV".`
-      : `${summary}.`,
-  });
-  return true;
+  notify({ text: files.length === 1 ? 'CSV baixado.' : `${files.length} arquivos CSV baixados.` });
+}
+
+export async function shareCsv(): Promise<void> {
+  try {
+    await shareFiles(csvFiles());
+  } catch {
+    notify({ text: 'Não foi possível compartilhar. Use "Baixar".' });
+  }
 }
 
 export function newProject(): void {
   const { project, newProject: reset } = useProjectStore.getState();
-  if (project.nodes.length > 0 && !window.confirm('Começar um projeto novo? O atual sai do navegador; salve o arquivo antes se quiser guardá-lo.')) {
+  if (
+    project.nodes.length > 0 &&
+    !window.confirm(
+      'Começar um projeto novo? O atual sai deste aparelho; salve o arquivo antes se quiser guardá-lo.',
+    )
+  ) {
     return;
   }
   reset();
+  closeSheet();
 }
 
 export async function openProjectFile(file: File): Promise<void> {
   try {
     const opened = parseProject(await readTextFile(file));
     const { project, openProject } = useProjectStore.getState();
-    if (project.nodes.length > 0 && !window.confirm(`Abrir "${opened.name}"? Ele substitui o projeto atual no navegador.`)) {
+    if (
+      project.nodes.length > 0 &&
+      !window.confirm(`Abrir "${opened.name}"? Ele substitui o projeto atual neste aparelho.`)
+    ) {
       return;
     }
     openProject(opened);
-    notify({
-      text: `Projeto aberto: ${opened.name}.`,
-      undoableWhile: useProjectStore.getState().project,
-    });
+    closeSheet();
+    notifyUndoable(`Projeto aberto: ${opened.name}.`);
   } catch (error) {
     notify({ text: error instanceof Error ? error.message : 'Não foi possível abrir o arquivo.' });
   }

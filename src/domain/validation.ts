@@ -17,6 +17,23 @@ export function describeNode(node: EquipmentNode): string {
   return normalizeCode(node.code) || node.description.trim() || `${TYPE_LABELS[node.type]} sem código`;
 }
 
+/** Diz se um novo item, na organização padrão, repetiria um código já cadastrado. */
+export function isCodeTaken(
+  { nodes, defaults }: Pick<Project, 'nodes' | 'defaults'>,
+  code: string,
+): boolean {
+  const wanted = normalizeCode(code);
+  const organization = defaults.organization?.trim() ?? '';
+  return (
+    wanted !== '' &&
+    nodes.some(
+      (node) =>
+        normalizeCode(node.code) === wanted &&
+        resolveAttribute(node, 'organization', defaults) === organization,
+    )
+  );
+}
+
 export function validateProject({ nodes, defaults }: Pick<Project, 'nodes' | 'defaults'>): Issue[] {
   const issues: Issue[] = [];
   const byId = new Map(nodes.map((node) => [node.id, node]));

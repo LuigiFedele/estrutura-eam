@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import type { EquipmentType } from '../domain/equipment';
 import { createProject } from '../domain/project';
 import { useProjectStore } from './projectStore';
 
@@ -6,57 +7,68 @@ const store = () => useProjectStore.getState();
 const codes = () => store().project.nodes.map((node) => node.code);
 
 describe('projectStore', () => {
-  beforeEach(() => store().syncProject(createProject()));
+  beforeEach(() => {
+    store().syncProject(createProject());
+    store().setCurrent(null);
+  });
 
-  const add = (code: string) => {
-    store().addNode('S', null);
-    store().updateNode(store().selectedId!, { code });
-    return store().selectedId!;
+  const add = (code: string, type: EquipmentType = 'S', parentId: string | null = null) => {
+    store().addNode(type, parentId, { code, description: code });
+    return store().project.nodes.at(-1)!.id;
   };
+
+  it('cria sem sair do lugar e destaca o item novo', () => {
+    const id = add('A');
+    expect(store().currentId).toBeNull();
+    expect(store().highlightedId).toBe(id);
+  });
 
   it('junta a digitação de um campo em um único passo do desfazer', () => {
     const id = add('A');
     store().updateNode(id, { code: 'AB' });
     store().updateNode(id, { code: 'ABC' });
     store().undo();
-    expect(codes()).toEqual(['']);
+    expect(codes()).toEqual(['A']);
     store().redo();
     expect(codes()).toEqual(['ABC']);
   });
 
   it('separa os passos depois que a edição do campo termina', () => {
     const id = add('A');
-    store().endEditing();
     store().updateNode(id, { code: 'B' });
+    store().endEditing();
+    store().updateNode(id, { code: 'C' });
     store().undo();
-    expect(codes()).toEqual(['A']);
-  });
-
-  it('remove a subárvore, seleciona o vizinho e desfaz', () => {
-    const first = add('A');
-    store().addNode('P', first);
-    const second = add('B');
-    store().removeNode(first);
     expect(codes()).toEqual(['B']);
-    expect(store().selectedId).toBe(second);
+  });
+
+  it('ao remover o item aberto, sobe para o pai; desfazer traz tudo de volta', () => {
+    const system = add('A');
+    const position = add('B', 'P', system);
+    add('C', 'A', position);
+    store().setCurrent(position);
+    store().removeNode(position);
+    expect(codes()).toEqual(['A']);
+    expect(store().currentId).toBe(system);
     store().undo();
-    expect(codes()).toEqual(['A', '', 'B']);
+    expect(codes()).toEqual(['A', 'B', 'C']);
   });
 
-  it('cria o irmão logo abaixo, com o mesmo tipo e pai', () => {
+  it('ao remover outro item, continua no mesmo lugar', () => {
     const first = add('A');
-    add('B');
-    store().addSibling(first);
-    expect(codes()).toEqual(['A', '', 'B']);
-    expect(store().selectedId).toBe(store().project.nodes[1]!.id);
+    const second = add('B');
+    store().setCurrent(first);
+    store().removeNode(second);
+    expect(store().currentId).toBe(first);
   });
 
-  it('não cria filhos em hierarquia inválida', () => {
-    store().addNode('A', null);
-    const asset = store().selectedId!;
-    store().addNode('S', asset);
-    expect(store().project.nodes).toHaveLength(1);
-    expect(store().selectedId).toBe(asset);
+  it('não registra nada quando a ação é inválida', () => {
+    const asset = add('A', 'A');
+    const { past } = store();
+    store().addNode('S', asset, { code: 'B', description: 'B' });
+    store().moveNodeTo(asset, asset);
+    expect(codes()).toEqual(['A']);
+    expect(store().past).toBe(past);
   });
 
   it('mantém layout e padrões ao começar um projeto novo', () => {

@@ -7,6 +7,12 @@ export const TYPE_LABELS: Record<EquipmentType, string> = {
   A: 'Ativo',
 };
 
+export const TYPE_PLURALS: Record<EquipmentType, string> = {
+  S: 'Sistemas',
+  P: 'Posições',
+  A: 'Ativos',
+};
+
 /** Regras de hierarquia. Qualquer tipo também pode ficar na raiz (sem pai). */
 export const ALLOWED_PARENTS: Record<EquipmentType, readonly EquipmentType[]> = {
   S: ['S'],

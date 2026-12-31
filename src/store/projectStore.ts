@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { AttributeKey, Attributes, EquipmentNode, EquipmentType } from '../domain/equipment';
+import { duplicateSubtree } from '../domain/codes';
 import { createId, createProject } from '../domain/project';
 import type { Project } from '../domain/project';
 import {
@@ -20,15 +21,22 @@ interface ProjectState {
   future: Project[];
   /** Campo em edição: teclas seguidas no mesmo campo viram um só passo do desfazer. */
   editing: string | null;
-  /** `null` = a raiz, ou seja, o próprio projeto. */
-  selectedId: string | null;
+  /** Item aberto na tela, cujos filhos estão listados. `null` = a raiz do projeto. */
+  currentId: string | null;
+  /** Item recém-criado, copiado ou movido, para destacar na lista. */
+  highlightedId: string | null;
   collapsed: ReadonlySet<string>;
 
-  select: (id: string | null) => void;
+  /** Troca o item aberto. A interface usa `goTo`/`goUp`, que cuidam do botão voltar. */
+  setCurrent: (id: string | null) => void;
   setCollapsed: (id: string, collapsed: boolean) => void;
 
-  addNode: (type: EquipmentType, parentId: string | null) => void;
-  addSibling: (id: string) => void;
+  addNode: (
+    type: EquipmentType,
+    parentId: string | null,
+    values: Pick<EquipmentNode, 'code' | 'description'>,
+  ) => void;
+  duplicateNode: (id: string) => void;
   updateNode: (id: string, patch: Partial<Pick<EquipmentNode, 'code' | 'description'>>) => void;
   setNodeType: (id: string, type: EquipmentType) => void;
   setNodeAttribute: (id: string, key: AttributeKey, value: string) => void;
@@ -52,8 +60,8 @@ interface ProjectState {
   redo: () => void;
 }
 
-/** O que uma ação pode mudar: parte do projeto e, junto, a seleção na árvore. */
-interface Change extends Partial<Pick<ProjectState, 'selectedId' | 'collapsed'>> {
+/** O que uma ação pode mudar: parte do projeto e, junto, a posição na tela. */
+interface Change extends Partial<Pick<ProjectState, 'currentId' | 'highlightedId' | 'collapsed'>> {
   project: Partial<Project>;
 }
 
@@ -102,24 +110,16 @@ export const useProjectStore = create<ProjectState>()((set) => {
       editing,
     );
 
-  const createNode = (type: EquipmentType, parentId: string | null): EquipmentNode => ({
-    id: createId(),
-    type,
-    code: '',
-    description: '',
-    parentId,
-    attributes: {},
-  });
-
   return {
     project: createProject(),
     past: [],
     future: [],
     editing: null,
-    selectedId: null,
+    currentId: null,
+    highlightedId: null,
     collapsed: new Set(),
 
-    select: (selectedId) => set({ selectedId, editing: null }),
+    setCurrent: (currentId) => set({ currentId, highlightedId: null, editing: null }),
 
     setCollapsed: (id, isCollapsed) =>
       set((state) => {
@@ -129,25 +129,18 @@ export const useProjectStore = create<ProjectState>()((set) => {
         return { collapsed };
       }),
 
-    addNode: (type, parentId) =>
+    addNode: (type, parentId, { code, description }) =>
       change((state) => {
         const { nodes } = state.project;
         if (!canBeChildOf(type, findNode(nodes, parentId)?.type)) return null;
-        const node = createNode(type, parentId);
-        const collapsed = new Set(state.collapsed);
-        if (parentId !== null) collapsed.delete(parentId);
-        return { project: { nodes: [...nodes, node] }, selectedId: node.id, collapsed };
+        const node = { id: createId(), type, code, description, parentId, attributes: {} };
+        return { project: { nodes: [...nodes, node] }, highlightedId: node.id };
       }),
 
-    addSibling: (id) =>
-      change(({ project: { nodes } }) => {
-        const sibling = findNode(nodes, id);
-        if (!sibling) return null;
-        const node = createNode(sibling.type, sibling.parentId);
-        return {
-          project: { nodes: nodes.toSpliced(nodes.indexOf(sibling) + 1, 0, node) },
-          selectedId: node.id,
-        };
+    duplicateNode: (id) =>
+      change(({ project }) => {
+        const result = duplicateSubtree(project.nodes, id, createId);
+        return result && { project: { nodes: result.nodes }, highlightedId: result.copyId };
       }),
 
     updateNode: (id, patch) => changeNode(id, () => patch, `${id}:${Object.keys(patch).join()}`),
@@ -168,23 +161,21 @@ export const useProjectStore = create<ProjectState>()((set) => {
       ),
 
     removeNode: (id) =>
-      change(({ project: { nodes } }) => {
+      change(({ project: { nodes }, currentId }) => {
         const node = findNode(nodes, id);
         if (!node) return null;
         const removed = subtreeIds(nodes, id);
-        const siblings = nodes.filter((other) => other.parentId === node.parentId);
-        const position = siblings.indexOf(node);
-        const neighbor = siblings[position + 1] ?? siblings[position - 1];
+        const losesCurrent = currentId !== null && removed.has(currentId);
         return {
           project: { nodes: nodes.filter((other) => !removed.has(other.id)) },
-          selectedId: neighbor?.id ?? node.parentId,
+          currentId: losesCurrent ? node.parentId : currentId,
         };
       }),
 
     moveNodeTo: (id, parentId) =>
       change(({ project }) => {
         const nodes = moveNode(project.nodes, id, parentId);
-        return nodes && { project: { nodes } };
+        return nodes && { project: { nodes }, highlightedId: id };
       }),
 
     reorderNode: (id, offset) =>
@@ -217,12 +208,12 @@ export const useProjectStore = create<ProjectState>()((set) => {
     newProject: () =>
       change(({ project: { layout, defaults } }) => ({
         project: { ...createProject(), layout, defaults },
-        selectedId: null,
+        currentId: null,
         collapsed: new Set(),
       })),
 
     openProject: (project) =>
-      change(() => ({ project, selectedId: null, collapsed: new Set() })),
+      change(() => ({ project, currentId: null, collapsed: new Set() })),
 
     syncProject: (project) =>
       set((state) => ({
@@ -230,7 +221,7 @@ export const useProjectStore = create<ProjectState>()((set) => {
         past: [],
         future: [],
         editing: null,
-        selectedId: existing(project, state.selectedId),
+        currentId: existing(project, state.currentId),
       })),
 
     endEditing: () => set({ editing: null }),
@@ -244,7 +235,7 @@ export const useProjectStore = create<ProjectState>()((set) => {
           past: state.past.slice(0, -1),
           future: [state.project, ...state.future],
           editing: null,
-          selectedId: existing(previous, state.selectedId),
+          currentId: existing(previous, state.currentId),
         };
       }),
 
@@ -257,7 +248,7 @@ export const useProjectStore = create<ProjectState>()((set) => {
           past: [...state.past, state.project],
           future,
           editing: null,
-          selectedId: existing(next, state.selectedId),
+          currentId: existing(next, state.currentId),
         };
       }),
   };

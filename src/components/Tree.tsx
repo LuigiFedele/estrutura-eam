@@ -4,7 +4,9 @@ import { TYPE_LABELS, normalizeCode } from '../domain/equipment';
 import type { EquipmentNode } from '../domain/equipment';
 import { canMove, flattenTree, indexChildren, searchTree } from '../domain/tree';
 import { useProjectStore } from '../store/projectStore';
-import { focusCodeField, removeNode } from './actions';
+import { COMPOSER_INPUT_ID } from './Composer';
+import { removeNode } from './actions';
+import { goTo } from './navigation';
 
 /** Identifica a linha do projeto, que representa a raiz (`null` no estado). */
 const ROOT = 'root';
@@ -36,7 +38,7 @@ const Row = memo(function Row(props: RowProps) {
       aria-expanded={expanded}
       draggable
       className={`row${dimmed ? ' dimmed' : ''}${dropTarget ? ' drop-target' : ''}`}
-      style={{ paddingInlineStart: `${(depth + 1) * 20 + 4}px` }}
+      style={{ paddingInlineStart: `${depth * 18}px` }}
     >
       <span className="toggle" data-toggle={expanded === undefined ? undefined : ''} aria-hidden>
         {expanded === undefined ? '' : expanded ? '▾' : '▸'}
@@ -55,12 +57,13 @@ const Row = memo(function Row(props: RowProps) {
   );
 });
 
+/** Visão geral e busca: fixa ao lado no tablet, dentro de um painel no celular. */
 export function Tree({ nodesWithError }: { nodesWithError: ReadonlySet<string> }) {
   const name = useProjectStore((state) => state.project.name);
   const nodes = useProjectStore((state) => state.project.nodes);
-  const selectedId = useProjectStore((state) => state.selectedId);
+  const selectedId = useProjectStore((state) => state.currentId);
   const collapsed = useProjectStore((state) => state.collapsed);
-  const { select, setCollapsed, moveNodeTo, reorderNode } = useProjectStore.getState();
+  const { setCollapsed, moveNodeTo, reorderNode } = useProjectStore.getState();
 
   const [query, setQuery] = useState('');
   const [draggedId, setDraggedId] = useState<string | null>(null);
@@ -91,7 +94,7 @@ export function Tree({ nodesWithError }: { nodesWithError: ReadonlySet<string> }
     if ((event.target as Element).closest('[data-toggle]') && !search) {
       setCollapsed(row, !collapsed.has(row));
     } else {
-      select(toId(row));
+      goTo(toId(row));
     }
   };
 
@@ -102,6 +105,8 @@ export function Tree({ nodesWithError }: { nodesWithError: ReadonlySet<string> }
     const hasChildren = selected !== undefined && index.has(selected.node.id);
     const isOpen = search !== null || (selected !== undefined && !collapsed.has(selected.node.id));
 
+    // Percorrer com as setas não deve encher o histórico do navegador.
+    const select = (id: string | null) => goTo(id, { replace: true });
     const handlers: Record<string, () => void> = {
       ArrowUp: () => {
         if (!event.altKey) select(rows[position - 1]?.node.id ?? null);
@@ -121,7 +126,7 @@ export function Tree({ nodesWithError }: { nodesWithError: ReadonlySet<string> }
         if (hasChildren && isOpen && !search) setCollapsed(selected.node.id, true);
         else select(selected.node.parentId);
       },
-      Enter: focusCodeField,
+      Enter: () => document.getElementById(COMPOSER_INPUT_ID)?.focus(),
       Delete: () => selected && removeNode(selected.node.id),
     };
     const handler = handlers[event.key];
@@ -155,8 +160,9 @@ export function Tree({ nodesWithError }: { nodesWithError: ReadonlySet<string> }
     <section className="tree-panel" aria-label="Estrutura">
       <input
         type="search"
-        placeholder="Buscar por código ou descrição"
-        aria-label="Buscar por código ou descrição"
+        data-autofocus
+        placeholder="Buscar código ou descrição"
+        aria-label="Buscar código ou descrição"
         value={query}
         onChange={(event) => setQuery(event.target.value)}
       />
@@ -207,7 +213,7 @@ export function Tree({ nodesWithError }: { nodesWithError: ReadonlySet<string> }
         ))}
         {rows.length === 0 && (
           <p className="empty">
-            {search ? 'Nada encontrado.' : 'Nenhum equipamento ainda. Comece adicionando um sistema.'}
+            {search ? 'Nada encontrado.' : 'Nenhum item ainda.'}
           </p>
         )}
       </div>

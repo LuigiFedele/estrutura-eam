@@ -23,6 +23,15 @@ export const useSaveStatus = create<{ status: SaveStatus }>()(() => ({
 
 const setStatus = (status: SaveStatus) => useSaveStatus.setState({ status });
 
+let persistenceRequested = false;
+
+/** Pede ao navegador para não apagar os dados sozinho quando faltar espaço no aparelho. */
+function requestPersistence(): void {
+  if (persistenceRequested) return;
+  persistenceRequested = true;
+  navigator.storage?.persist?.().catch(() => undefined);
+}
+
 /** Carrega o projeto salvo e passa a gravar cada alteração. Chamado uma vez, na abertura. */
 export function startAutosave(): void {
   let pending: ReturnType<typeof setTimeout> | undefined;
@@ -42,6 +51,7 @@ export function startAutosave(): void {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
       stored = project;
       setStatus({ kind: 'saved' });
+      requestPersistence();
     } catch {
       setStatus({
         kind: 'error',

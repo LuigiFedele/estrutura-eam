@@ -1,6 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
-import { describeNode } from '../domain/validation';
-import type { Issue } from '../domain/validation';
+import { useState } from 'react';
 import { buildDataRows, buildHeaderRows } from '../export/buildCsv';
 import type { Delimiter } from '../export/csv';
 import {
@@ -15,7 +13,7 @@ import type { ColumnSource, DateFormat, ExportColumn, ExportFile } from '../expo
 import { readTextFile } from '../storage/files';
 import { useProjectStore } from '../store/projectStore';
 import { FileButton } from './FileButton';
-import { NoticeBar } from './NoticeBar';
+import { Sheet } from './Sheet';
 import { notify } from './notice';
 
 const DELIMITER_LABELS: Record<Delimiter, string> = {
@@ -24,28 +22,15 @@ const DELIMITER_LABELS: Record<Delimiter, string> = {
   '\t': 'Tabulação',
 };
 const PREVIEW_ROWS = 5;
-const MAX_LISTED_ISSUES = 50;
 
-interface ExportDialogProps {
-  issues: Issue[];
-  onClose: () => void;
-  onDownload: () => void;
-}
-
-export function ExportDialog({ issues, onClose, onDownload }: ExportDialogProps) {
+export function LayoutSheet() {
   const project = useProjectStore((state) => state.project);
   const { updateLayout, updateExportFile, endEditing } = useProjectStore.getState();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [templateError, setTemplateError] = useState<string | null>(null);
-  const dialog = useRef<HTMLDialogElement>(null);
-
-  useEffect(() => {
-    dialog.current?.showModal();
-  }, []);
 
   const { layout } = project;
   const file = layout.files.find((other) => other.id === activeId) ?? layout.files[0]!;
-  const hasErrors = issues.some((issue) => issue.severity === 'error');
 
   const replaceFiles = (files: ExportFile[]) => {
     const losesTemplate = layout.files.some((other) => other.fromTemplate);
@@ -71,26 +56,9 @@ export function ExportDialog({ issues, onClose, onDownload }: ExportDialogProps)
   };
 
   return (
-    <dialog
-      ref={dialog}
-      className="export-dialog"
-      aria-labelledby="export-title"
-      onClose={onClose}
-      onBlur={endEditing}
-    >
-      <header>
-        <h2 id="export-title">Layout do CSV</h2>
-        <button type="button" onClick={() => dialog.current?.close()}>
-          Fechar
-        </button>
-      </header>
-
-      <div className="dialog-body">
-        {issues.length > 0 && (
-          <IssueList issues={issues} onSelect={() => dialog.current?.close()} />
-        )}
-
-        <fieldset className="split-picker">
+    <Sheet title="Layout do CSV" className="wide">
+      <div className="form" onBlur={endEditing}>
+        <fieldset className="choices">
           <legend>Divisão</legend>
           <label>
             <input
@@ -130,7 +98,7 @@ export function ExportDialog({ issues, onClose, onDownload }: ExportDialogProps)
           </div>
         )}
 
-        <section className="template">
+        <section className="callout">
           <div>
             <h3>{file.fromTemplate ? 'Modelo do EAM carregado' : 'Usando um layout provisório'}</h3>
             <p className="hint">
@@ -155,7 +123,7 @@ export function ExportDialog({ issues, onClose, onDownload }: ExportDialogProps)
           <Preview headers={buildHeaderRows(file)} rows={buildDataRows(project, file)} />
         </section>
 
-        <section className="format-options">
+        <section className="field-grid">
           <div className="field">
             <label htmlFor="file-name">Nome do arquivo</label>
             <input
@@ -219,47 +187,7 @@ export function ExportDialog({ issues, onClose, onDownload }: ExportDialogProps)
         </section>
       </div>
 
-      {/* O diálogo modal cobre o resto da página, então o aviso precisa estar dentro dele. */}
-      <NoticeBar />
-      <footer>
-        {hasErrors && <span className="error-text">Corrija os erros para baixar.</span>}
-        <button type="button" className="primary" disabled={hasErrors} onClick={onDownload}>
-          Baixar CSV
-        </button>
-      </footer>
-    </dialog>
-  );
-}
-
-function IssueList({ issues, onSelect }: { issues: Issue[]; onSelect: () => void }) {
-  const nodes = useProjectStore((state) => state.project.nodes);
-  const select = useProjectStore((state) => state.select);
-  const byId = new Map(nodes.map((node) => [node.id, node]));
-  const sorted = issues.toSorted((a, b) => a.severity.localeCompare(b.severity)); // error < warning
-  return (
-    <section>
-      <h3>Para conferir ({issues.length})</h3>
-      <ul className="issues">
-        {sorted.slice(0, MAX_LISTED_ISSUES).map((issue) => (
-          <li key={`${issue.nodeId}:${issue.message}`} className={issue.severity}>
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                select(issue.nodeId);
-                onSelect();
-              }}
-            >
-              {describeNode(byId.get(issue.nodeId)!)}
-            </button>
-            : {issue.message}
-          </li>
-        ))}
-      </ul>
-      {issues.length > MAX_LISTED_ISSUES && (
-        <p className="hint">e mais {issues.length - MAX_LISTED_ISSUES}.</p>
-      )}
-    </section>
+    </Sheet>
   );
 }
 
@@ -278,55 +206,41 @@ function ColumnMapping({ file }: { file: ExportFile }) {
 
   return (
     <section>
-      <h3>Colunas</h3>
-      <div className="table-scroll">
-        <table className="mapping">
-          <thead>
-            <tr>
-              <th scope="col">Nº</th>
-              <th scope="col">Coluna no arquivo</th>
-              <th scope="col">Preencher com</th>
-            </tr>
-          </thead>
-          <tbody>
-            {file.columns.map(({ source, constant }, i) => {
-              const title =
-                headers.map((row) => row[i]!.trim()).filter(Boolean).join(' / ') || '(sem título)';
-              return (
-                <tr key={i} className={source === 'empty' ? 'unmapped' : undefined}>
-                  <td>{i + 1}</td>
-                  <td>{title}</td>
-                  <td>
-                    <select
-                      aria-label={`Preencher ${title} com`}
-                      value={source}
-                      onChange={(event) =>
-                        updateColumn(i, { source: event.target.value as ColumnSource })
-                      }
-                    >
-                      {COLUMN_SOURCES.map((option) => (
-                        <option key={option} value={option}>
-                          {SOURCE_LABELS[option]}
-                        </option>
-                      ))}
-                    </select>
-                    {source === 'constant' && (
-                      <input
-                        aria-label={`Valor fixo de ${title}`}
-                        placeholder="Valor"
-                        value={constant}
-                        onChange={(event) =>
-                          updateColumn(i, { constant: event.target.value }, `file:${file.id}:${i}`)
-                        }
-                      />
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <h3>O que vai em cada coluna</h3>
+      <ol className="mapping">
+        {file.columns.map(({ source, constant }, i) => {
+          const title =
+            headers.map((row) => row[i]!.trim()).filter(Boolean).join(' / ') || '(sem título)';
+          return (
+            <li key={i} className={source === 'empty' ? 'unmapped' : undefined}>
+              <span>
+                {i + 1}. {title}
+              </span>
+              <select
+                aria-label={`Preencher ${title} com`}
+                value={source}
+                onChange={(event) => updateColumn(i, { source: event.target.value as ColumnSource })}
+              >
+                {COLUMN_SOURCES.map((option) => (
+                  <option key={option} value={option}>
+                    {SOURCE_LABELS[option]}
+                  </option>
+                ))}
+              </select>
+              {source === 'constant' && (
+                <input
+                  aria-label={`Valor fixo de ${title}`}
+                  placeholder="Valor"
+                  value={constant}
+                  onChange={(event) =>
+                    updateColumn(i, { constant: event.target.value }, `file:${file.id}:${i}`)
+                  }
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
     </section>
   );
 }
