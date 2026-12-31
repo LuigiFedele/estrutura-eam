@@ -1,6 +1,6 @@
 # Estrutura EAM
 
-**Acesse: [estrutura-eam.netlify.app](https://estrutura-eam.netlify.app/)**
+**Acesse: [luigifedele.github.io/estrutura-eam](https://luigifedele.github.io/estrutura-eam/)**
 
 Cadastro rápido da estrutura de uma planta industrial, direto do celular ou do tablet. A pessoa
 monta a hierarquia de **sistemas, posições e ativos** em campo e baixa um CSV padronizado para
@@ -133,8 +133,9 @@ Para salvar na nuvem no futuro, o ponto de troca é `src/storage/autosave.ts`.
 
 ### Publicação
 
-O site é estático e fica no Netlify, com a configuração no `netlify.toml`. Com o repositório
-conectado, cada push na branch publicada atualiza o site.
+O site é estático e fica no GitHub Pages. A cada push na `main`, o workflow
+`.github/workflows/pages.yml` roda o ESLint e os testes, monta o app e publica. Nas configurações
+do repositório, em **Pages**, a opção **Source** precisa estar em **GitHub Actions**.
 
 ## Autor
 
